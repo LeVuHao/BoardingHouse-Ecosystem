@@ -118,6 +118,7 @@ Dự án áp dụng mô hình **Microservices Architecture** với các nguyên 
 | **Billing & Payment Service** | `/billing-payment-service` | `8083` | `db_billing_payment` | Spring Boot 3, JPA, SePay Open API, RabbitMQ |
 | **Notification Service** | `/notification-service` | `8084` | `db_notification` | Spring Boot 3, Spring AMQP (RabbitMQ Consumer) |
 | **Frontend Web App** | `/frontend` | `5173` | *Browser Storage* | React 19, Vite, TailwindCSS, Lucide, Leaflet |
+| **Mobile App (Expo)** | `/mobile` | `8081` | *AsyncStorage* | React Native, Expo SDK 52, Axios, React Navigation |
 
 ---
 
@@ -210,7 +211,8 @@ try {
   - Backend sử dụng Regex bóc tách mã hóa đơn `BILL(\d+)`.
   - Kiểm tra giao dịch đã từng xử lý chưa qua `vnp_txn_ref` để tránh cộng dồn lặp lại.
   - **Hỗ trợ Thanh toán từng phần (Partial Payment):** Cộng dồn số tiền đã chuyển qua bảng `payment_transactions`. Nếu đã trả đủ $\ge$ tổng tiền hóa đơn, tự động gạch nợ sang `PAID`; nếu chưa đủ, chuyển trạng thái `PARTIALLY_PAID` và báo số tiền còn thiếu.
-* **Biên lai Hóa đơn Chuẩn A4:** Cho phép người thuê và chủ trọ bấm **"In biên lai"** tạo file in ấn hoặc xuất PDF theo mẫu biên lai thu phí tài chính chuyên nghiệp.
+* **Biên lai Hóa đơn Chuẩn A4 & QR Cá Nhân Chủ Trọ:** Cho phép chủ trọ bóc tách từng khoản phí (tiền nhà, điện, nước, rác, wifi, phụ phí, ngày xuất/hạn nộp), tải lên ảnh mã QR ngân hàng cá nhân, xuất biên lai khổ A4 và hỗ trợ người thuê bấm **"Báo tiền qua Zalo"** tới đúng số điện thoại chủ trọ trước khi chủ trọ xác nhận thanh toán thủ công hoặc qua SePay.
+* **Web Service Chuẩn SOAP/WSDL:** `billing-payment-service` cung cấp thêm SOAP Endpoint tại `/ws/transactions.wsdl` (`TransactionSoapEndpoint`, `transactions.xsd`) để tra cứu trạng thái giao dịch thanh toán bằng giao thức XML/SOAP song song với hệ thống RESTful API.
 
 ---
 
@@ -263,7 +265,7 @@ Tất cả các truy vấn từ client đi qua cổng **8080** và được đ�
 | `/api/v1/auth/**` | `lb://AUTH-SERVICE` | Public cho login/register/sepay-webhook; Private cho profile/audit |
 | `/api/v1/rooms/**`, `/api/v1/properties/**` | `lb://PROPERTY-RENTAL-SERVICE` | Public cho tìm kiếm/chi tiết phòng; Private cho thêm/sửa/xóa |
 | `/api/v1/rental/**`, `/api/v1/contracts/**` | `lb://PROPERTY-RENTAL-SERVICE` | Bắt buộc Token (Xác thực người thuê / Chủ trọ) |
-| `/api/v1/bills/**`, `/api/v1/payments/**` | `lb://BILLING-PAYMENT-SERVICE` | Bắt buộc Token cho hóa đơn; Public cho SePay Webhook |
+| `/api/v1/bills/**`, `/api/v1/payments/**`, `/ws/**` | `lb://BILLING-PAYMENT-SERVICE` | Bắt buộc Token cho hóa đơn; Public cho SePay Webhook và SOAP `/ws/**` |
 | `/api/v1/notifications/**` | `lb://NOTIFICATION-SERVICE` | Bắt buộc Token (Lấy thông báo của user hiện tại) |
 | `/api/v1/admin/**` | *Route tương ứng* | **ADMIN Role Guard** (Chỉ tài khoản ADMIN mới được truy cập) |
 
@@ -284,8 +286,8 @@ Chỉ với 1 câu lệnh duy nhất, toàn bộ 4 Database, Redis, RabbitMQ, Di
 
 ```bash
 # 1. Clone dự án về máy
-git clone https://github.com/LeVuHao/Roomily.git
-cd Roomily
+git clone https://github.com/LeVuHao/BoardingHouse-Ecosystem.git
+cd BoardingHouse-Ecosystem
 
 # 2. Khởi chạy toàn bộ hạ tầng và các container microservices
 docker-compose up -d
@@ -351,7 +353,23 @@ Frontend được tối ưu hóa sẵn sàng cho Vercel:
    * **Root Directory:** `frontend`
    * **Build Command:** `npm run build`
    * **Output Directory:** `dist`
-   * **Environment Variable:** `VITE_API_URL` trỏ về địa chỉ public của API Gateway (Ví dụ: `https://api-gateway.yourdomain.com/api/v1`).
+   * **Environment Variable:** `VITE_API_URL` trỏ về địa chỉ public của API Gateway (Ví dụ: link Cloudflare Tunnel `https://<tunnel-id>.trycloudflare.com/api/v1`).
+
+### 7.4. Khởi chạy Public Tunnel & Mobile App (Demo 2 nền tảng)
+
+1. **Public Backend qua Cloudflare Tunnel (tích hợp sẵn trong `docker-compose.yml`):**
+   ```bash
+   docker compose up -d cloudflare-tunnel
+   docker logs boardinghouse_tunnel
+   ```
+   Sao chép URL `https://....trycloudflare.com` để cấu hình cho Vercel (`VITE_API_URL`) và Mobile App.
+2. **Khởi chạy Mobile App (`React Native Expo`):**
+   ```bash
+   cd mobile
+   npm install
+   npm start
+   ```
+   Quét mã QR bằng **Expo Go** (hoặc nhấn `w` chạy bản Web). Ngay trên màn hình Đăng nhập có mục **Cấu hình Server API** để chuyển đổi nhanh giữa IP LAN và Cloudflare Tunnel.
 
 ---
 
@@ -388,12 +406,16 @@ microservice/
 
 ---
 
-## 👥 9. Bản Quyền & Tác Quyền
+## 👥 9. Nhóm Phát Triển (Contributors)
 
-Dự án phát triển bởi **Roomily Engineering Team** phục vụ cho học phần Kiến trúc Phần mềm Hướng dịch vụ / Hệ thống Phân tán.
+Dự án **BoardingHouse-Ecosystem** được phát triển bởi **4 thành viên** phục vụ cho học phần *Phát triển phần mềm hướng dịch vụ*:
 
-* **Trưởng nhóm & Kỹ sư Kiến trúc:** Lê Vũ Hảo ([GitHub: @LeVuHao](https://github.com/LeVuHao))
-* Mọi đóng góp và báo cáo lỗi xin vui lòng mở [GitHub Issues](https://github.com/LeVuHao/Roomily/issues) hoặc gửi Pull Request.
+* **Lê Vũ Hảo** (*Nhóm trưởng* — `@LeVuHao` / `lvh`): Kiến trúc Microservices, API Gateway, Eureka, SePay VietQR Webhook, Billing & Hóa đơn, Module Ở ghép + Redisson Lock, SOAP/WSDL, Bản đồ/So sánh, Cổng Cư dân & Triển khai.
+* **Võ Gia Huy** (`vgh203`): Property/Room/Contract CRUD, LandlordHub & LandlordBills, Dark/Light Mode UI & Gallery Lightbox, Dockerfiles & Compose, Mobile App Core (Tìm phòng, Chi tiết phòng, Trọ của tôi).
+* **Hùng** (`sxhung`): Google OAuth2, Quên/Đặt lại mật khẩu, NotificationBell & RabbitMQ Listener, RentalRequest & Report Moderation (`ReportModal`, `AdminReports`), Mobile Auth & Profile/Tickets.
+* **Hoàng** (`Hoang358`): Admin Content Backend & Frontend (`AdminProperties`, `AdminForumPosts`, `AdminAmenities`, `AdminAuditLogs`), API Gateway Admin Guard, Bộ lọc tìm phòng thông minh (`Rooms.jsx`), Mobile Ở ghép & Chat 1-1.
+
+* Mọi đóng góp và báo cáo lỗi xin vui lòng mở [GitHub Issues](https://github.com/LeVuHao/BoardingHouse-Ecosystem/issues) hoặc gửi Pull Request vào nhánh `test`.
 
 ---
 *⭐ Đừng quên bấm Star cho repository nếu bạn thấy kiến trúc dự án hữu ích!*

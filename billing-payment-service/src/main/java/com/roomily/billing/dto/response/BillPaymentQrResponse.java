@@ -17,9 +17,13 @@ public class BillPaymentQrResponse {
     private String monthYear;
     private BigDecimal amount;
     private String paymentCode;
+    private String paymentMode;
     private String qrImageUrl;
     private String bankName;
     private String bankAccount;
     private String accountHolder;
+    private String landlordZalo;
+    private String landlordFacebook;
+    private String landlordEmail;
     private String status;
 }

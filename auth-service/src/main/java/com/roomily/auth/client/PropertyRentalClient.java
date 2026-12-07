@@ -11,4 +11,7 @@ public interface PropertyRentalClient {
 
     @GetMapping("/api/v1/properties/admin/count")
     ApiResponse<Map<String, Long>> getAdminPropertyCount();
+
+    @GetMapping("/api/v1/properties/admin/analytics")
+    ApiResponse<Map<String, Object>> getAdminPropertyAnalytics();
 }

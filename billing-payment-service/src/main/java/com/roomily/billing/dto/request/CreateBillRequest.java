@@ -43,9 +43,13 @@ public class CreateBillRequest {
     @NotNull(message = "Due date is required")
     private LocalDate dueDate;
 
+    private String paymentMode; // PERSONAL_QR | SEPAY_AUTO
     private String bankName;
     private String bankAccount;
     private String bankOwner;
     private String qrImageUrl;
+    private String landlordZalo;
+    private String landlordFacebook;
+    private String landlordEmail;
     private String note;
 }

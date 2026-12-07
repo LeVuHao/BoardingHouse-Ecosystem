@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { forumApi, unwrapApiData } from "../api/apiClient";
-import { MessageCircle, Clock, MapPin, Users, Heart, Share2, Sparkles, Plus } from "lucide-react";
+import { MessageCircle, Clock, MapPin, Users, Heart, Share2, Sparkles, Plus, Flag } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import WishlistButton from "../components/WishlistButton";
+import ReportModal from "../components/ReportModal";
 const timeAgo = (dateStr) => {
   if (!dateStr) return "";
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -25,6 +26,7 @@ const ForumFeed = () => {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("ALL"); // ALL, ROOMMATE, AVAILABLE
+  const [reportingPost, setReportingPost] = useState(null);
 
   useEffect(() => {
     fetchFeed();
@@ -44,11 +46,23 @@ const ForumFeed = () => {
     }
   };
 
-  const filteredPosts = posts.filter(post => {
-    if (filter === "ROOMMATE") return post.roommateNeeded;
-    if (filter === "AVAILABLE") return !post.isRented;
-    return true;
-  });
+  const getAvailabilityRank = (post) => {
+    if (!post.isRented) return 0;
+    if (post.roommateNeeded) return 1;
+    return 2;
+  };
+
+  const filteredPosts = posts
+    .filter(post => {
+      if (filter === "ROOMMATE") return post.roommateNeeded;
+      if (filter === "AVAILABLE") return !post.isRented;
+      return true;
+    })
+    .sort((a, b) => {
+      const rankDiff = getAvailabilityRank(a) - getAvailabilityRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
 
   return (
 
@@ -158,13 +172,22 @@ const ForumFeed = () => {
                         </div>
                       </div>
                     </div>
-                    {post.roommateNeeded && (
-
-                      <span style={{ background: "rgba(245, 158, 11, 0.15)", color: "var(--accent)", border: "1px solid rgba(245, 158, 11, 0.3)", padding: "4px 10px", borderRadius: "20px", fontSize: "12px", fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}>
-
-                        <Users size={12} /> Tìm ở ghép
-                      </span>
-                    )}
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                      {post.isRented ? (
+                        <span style={{ background: "rgba(239, 68, 68, 0.14)", color: "#f87171", border: "1px solid rgba(239, 68, 68, 0.3)", padding: "4px 10px", borderRadius: "20px", fontSize: "12px", fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}>
+                          🔒 Đã có người thuê
+                        </span>
+                      ) : (
+                        <span style={{ background: "rgba(16, 185, 129, 0.14)", color: "#10b981", border: "1px solid rgba(16, 185, 129, 0.3)", padding: "4px 10px", borderRadius: "20px", fontSize: "12px", fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}>
+                          🟢 Còn trống
+                        </span>
+                      )}
+                      {post.roommateNeeded && (
+                        <span style={{ background: "rgba(245, 158, 11, 0.15)", color: "var(--accent)", border: "1px solid rgba(245, 158, 11, 0.3)", padding: "4px 10px", borderRadius: "20px", fontSize: "12px", fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}>
+                          <Users size={12} /> Tìm ở ghép
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Body Text */}
@@ -207,7 +230,7 @@ const ForumFeed = () => {
 
                   {/* Actions */}
 
-                  <div style={{ padding: "12px 20px", borderTop: "1px solid var(--border-color)", display: "flex", gap: "24px" }}>
+                  <div style={{ padding: "12px 20px", borderTop: "1px solid var(--border-color)", display: "flex", gap: "24px", flexWrap: "wrap", alignItems: "center" }}>
                     <WishlistButton post={post} />
                     <Link to={`/rooms/${post.id}`} style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: "8px", color: "var(--text-secondary)", fontWeight: "500", fontSize: "14px" }}>
                       <MessageCircle size={18} /> Bình luận / Nhắn tin
@@ -216,6 +239,28 @@ const ForumFeed = () => {
 
                       <Share2 size={18} /> Chia sẻ
                     </button>
+                    {(!user || Number(user.id) !== Number(post.landlordId)) && (
+                      <button
+                        type="button"
+                        onClick={() => setReportingPost(post)}
+                        style={{
+                          marginLeft: "auto",
+                          background: "rgba(239, 68, 68, 0.08)",
+                          border: "1px solid rgba(239, 68, 68, 0.25)",
+                          borderRadius: "8px",
+                          padding: "5px 11px",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          color: "#ef4444",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          fontSize: "13px",
+                        }}
+                      >
+                        <Flag size={14} /> Báo cáo
+                      </button>
+                    )}
                   </div>
                 </motion.div>
               ))}
@@ -257,6 +302,15 @@ const ForumFeed = () => {
           </div>
         </div>
       </div>
+      {reportingPost && (
+        <ReportModal
+          isOpen={Boolean(reportingPost)}
+          onClose={() => setReportingPost(null)}
+          targetType="FORUM_POST"
+          targetId={reportingPost.id}
+          targetTitle={reportingPost.title}
+        />
+      )}
     </div>
   );
 };

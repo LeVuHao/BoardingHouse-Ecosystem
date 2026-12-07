@@ -67,9 +67,13 @@ public class Bill {
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalAmount;
 
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 30)
     @Builder.Default
-    private String status = "UNPAID"; // UNPAID | PAID | OVERDUE
+    private String status = "UNPAID"; // UNPAID | PENDING_CONFIRM | PARTIALLY_PAID | PAID | OVERDUE
+
+    @Column(name = "payment_mode", length = 30)
+    @Builder.Default
+    private String paymentMode = "PERSONAL_QR"; // PERSONAL_QR | SEPAY_AUTO
 
     @Column(name = "issue_date")
     private LocalDate issueDate;
@@ -88,6 +92,24 @@ public class Bill {
 
     @Column(name = "qr_image_url", columnDefinition = "LONGTEXT")
     private String qrImageUrl;
+
+    @Column(name = "landlord_zalo", length = 100)
+    private String landlordZalo;
+
+    @Column(name = "landlord_facebook", length = 255)
+    private String landlordFacebook;
+
+    @Column(name = "landlord_email", length = 120)
+    private String landlordEmail;
+
+    @Column(name = "tenant_confirm_note", columnDefinition = "TEXT")
+    private String tenantConfirmNote;
+
+    @Column(name = "tenant_proof_image_url", columnDefinition = "LONGTEXT")
+    private String tenantProofImageUrl;
+
+    @Column(name = "tenant_requested_confirm_at")
+    private LocalDateTime tenantRequestedConfirmAt;
 
     @Column(columnDefinition = "TEXT")
     private String note;

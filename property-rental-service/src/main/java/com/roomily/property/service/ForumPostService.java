@@ -12,6 +12,7 @@ import com.roomily.property.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -150,10 +151,15 @@ public class ForumPostService {
     }
 
     /**
-     * Lấy tất cả bài đăng đang ACTIVE — public, ai cũng xem được
+     * Lấy tất cả bài đăng đang ACTIVE — public, ai cũng xem được.
+     * Bỏ Sort ngoài để luôn giữ thứ tự ưu tiên 3 tầng trong findPublicPosts:
+     * Còn trống -> Ở ghép -> Đã thuê (mới nhất trước trong từng nhóm).
      */
     public Page<ForumPostResponse> getAllActivePosts(Pageable pageable) {
-        return forumPostRepository.findPublicPosts(pageable)
+        Pageable priorityPageable = (pageable != null && pageable.isPaged())
+                ? PageRequest.of(pageable.getPageNumber(), pageable.getPageSize())
+                : Pageable.unpaged();
+        return forumPostRepository.findPublicPosts(priorityPageable)
                 .map(ForumPostResponse::fromEntity);
     }
 

@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -51,6 +52,26 @@ public class BillingService {
     @Value("${sepay.account-holder:LE VU HAO}")
     private String accountHolder;
 
+    private static String trimToNull(String val) {
+        if (val == null) return null;
+        String t = val.trim();
+        return t.isEmpty() ? null : t;
+    }
+
+    private String buildVietQrUrl(String bank, String acc, BigDecimal amount, String addInfo, String holder) {
+        String encodedHolder = URLEncoder.encode(holder != null ? holder : "", StandardCharsets.UTF_8);
+        String encodedCode = URLEncoder.encode(addInfo != null ? addInfo : "", StandardCharsets.UTF_8);
+        long amountLong = amount != null ? amount.longValue() : 0L;
+        return String.format(
+                "https://img.vietqr.io/image/%s-%s-compact2.png?amount=%d&addInfo=%s&accountName=%s",
+                bank,
+                acc,
+                amountLong,
+                encodedCode,
+                encodedHolder
+        );
+    }
+
     @Transactional
     public BillResponse createBill(Long landlordId, CreateBillRequest req) {
         BigDecimal room = req.getRoomAmount() != null ? req.getRoomAmount() : BigDecimal.ZERO;
@@ -62,10 +83,13 @@ public class BillingService {
         BigDecimal total = room.add(elec).add(water).add(garbage).add(wifi).add(other);
 
         LocalDate issue = req.getIssueDate() != null ? req.getIssueDate() : LocalDate.now();
+        String mode = "SEPAY_AUTO".equalsIgnoreCase(req.getPaymentMode()) ? "SEPAY_AUTO" : "PERSONAL_QR";
 
-        String bank = (req.getBankName() != null && !req.getBankName().isBlank()) ? req.getBankName().trim() : bankCode;
-        String account = (req.getBankAccount() != null && !req.getBankAccount().isBlank()) ? req.getBankAccount().trim() : bankAccount;
-        String owner = (req.getBankOwner() != null && !req.getBankOwner().isBlank()) ? req.getBankOwner().trim() : accountHolder;
+        // Trong chế độ SEPAY_AUTO: dùng tài khoản SePay tích hợp để Webhook tự đối soát giống luồng nâng cấp Chủ trọ.
+        // Trong chế độ PERSONAL_QR: tôn trọng hoàn toàn thông tin ngân hàng/QR của chính chủ trọ, KHÔNG ghi đè bằng STK mặc định hệ thống.
+        String bank = "SEPAY_AUTO".equals(mode) ? bankCode : trimToNull(req.getBankName());
+        String account = "SEPAY_AUTO".equals(mode) ? bankAccount : trimToNull(req.getBankAccount());
+        String owner = "SEPAY_AUTO".equals(mode) ? accountHolder : trimToNull(req.getBankOwner());
 
         Bill bill = Bill.builder()
                 .contractId(req.getContractId())
@@ -79,37 +103,29 @@ public class BillingService {
                 .garbageAmount(garbage)
                 .wifiAmount(wifi)
                 .otherAmount(other)
-                .otherDescription(req.getOtherDescription())
+                .otherDescription(trimToNull(req.getOtherDescription()))
                 .totalAmount(total)
                 .status("UNPAID")
+                .paymentMode(mode)
                 .issueDate(issue)
                 .dueDate(req.getDueDate())
                 .bankName(bank)
                 .bankAccount(account)
                 .bankOwner(owner)
-                .note(req.getNote())
+                .landlordZalo(trimToNull(req.getLandlordZalo()))
+                .landlordFacebook(trimToNull(req.getLandlordFacebook()))
+                .landlordEmail(trimToNull(req.getLandlordEmail()))
+                .note(trimToNull(req.getNote()))
                 .build();
 
         Bill saved = billRepository.save(bill);
 
-        // Nếu chủ trọ tải ảnh mã QR cá nhân lên -> Dùng luôn ảnh đó, ngược lại sinh mã VietQR Napas 247
-        if (req.getQrImageUrl() != null && !req.getQrImageUrl().isBlank()) {
-            saved.setQrImageUrl(req.getQrImageUrl().trim());
-        } else {
+        String uploadedQr = trimToNull(req.getQrImageUrl());
+        if ("PERSONAL_QR".equals(mode) && uploadedQr != null) {
+            saved.setQrImageUrl(uploadedQr);
+        } else if (bank != null && account != null) {
             String paymentCode = "BILL" + saved.getId();
-            String encodedHolder = URLEncoder.encode(owner, StandardCharsets.UTF_8);
-            String encodedCode = URLEncoder.encode(paymentCode, StandardCharsets.UTF_8);
-            long amountLong = total.longValue();
-
-            String qrUrl = String.format(
-                    "https://img.vietqr.io/image/%s-%s-compact2.png?amount=%d&addInfo=%s&accountName=%s",
-                    bank,
-                    account,
-                    amountLong,
-                    encodedCode,
-                    encodedHolder
-            );
-            saved.setQrImageUrl(qrUrl);
+            saved.setQrImageUrl(buildVietQrUrl(bank, account, total, paymentCode, owner));
         }
         saved = billRepository.save(saved);
 
@@ -123,14 +139,50 @@ public class BillingService {
 
     public List<BillResponse> getBillsByTenant(Long tenantId) {
         return billRepository.findByTenantId(tenantId).stream()
+                .sorted(Comparator.comparing(Bill::getId).reversed())
                 .map(BillResponse::fromEntity)
                 .collect(Collectors.toList());
     }
 
     public List<BillResponse> getBillsByLandlord(Long landlordId) {
         return billRepository.findByLandlordId(landlordId).stream()
+                .sorted(Comparator.comparing(Bill::getId).reversed())
                 .map(BillResponse::fromEntity)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Người thuê gửi yêu cầu xác nhận đã chuyển khoản tới Chủ trọ
+     */
+    @Transactional
+    public BillResponse requestPaymentConfirmation(Long tenantId, Long billId, String note, String proofImageUrl) {
+        Bill bill = billRepository.findById(billId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + billId));
+
+        if (!bill.getTenantId().equals(tenantId)) {
+            throw new BadRequestException("Bạn không có quyền gửi yêu cầu xác nhận cho hóa đơn này");
+        }
+        if ("PAID".equalsIgnoreCase(bill.getStatus())) {
+            throw new BadRequestException("Hóa đơn này đã được xác nhận thanh toán trước đó");
+        }
+
+        bill.setStatus("PENDING_CONFIRM");
+        bill.setTenantRequestedConfirmAt(LocalDateTime.now());
+        if (trimToNull(note) != null) {
+            bill.setTenantConfirmNote(note.trim());
+        }
+        if (trimToNull(proofImageUrl) != null) {
+            bill.setTenantProofImageUrl(proofImageUrl.trim());
+        }
+
+        Bill saved = billRepository.save(bill);
+
+        publishEvent("bill.confirm_requested", bill.getLandlordId(),
+                "Khách thuê báo đã thanh toán hóa đơn #HDN-" + bill.getId(),
+                "Hóa đơn kỳ " + bill.getMonthYear() + " (" + bill.getTotalAmount() + " đ) vừa được khách thuê gửi yêu cầu xác nhận chuyển khoản.",
+                bill.getId());
+
+        return BillResponse.fromEntity(saved);
     }
 
     @Transactional
@@ -140,20 +192,29 @@ public class BillingService {
         if (!bill.getLandlordId().equals(landlordId)) {
             throw new BadRequestException("Bạn không có quyền cập nhật hóa đơn này");
         }
-        bill.setStatus(status.toUpperCase());
+        String normalizedStatus = status.toUpperCase();
+        String previousStatus = bill.getStatus();
+        bill.setStatus(normalizedStatus);
+        if ("UNPAID".equals(normalizedStatus)) {
+            bill.setTenantRequestedConfirmAt(null);
+        }
         Bill saved = billRepository.save(bill);
 
-        // Đồng bộ trạng thái giao dịch tương ứng nếu có
         String paymentCode = "BILL" + bill.getId();
         paymentTransactionRepository.findByVnpTxnRef(paymentCode).ifPresent(txn -> {
-            txn.setStatus("PAID".equalsIgnoreCase(status) ? "SUCCESS" : "PENDING");
+            txn.setStatus("PAID".equals(normalizedStatus) ? "SUCCESS" : "PENDING");
             paymentTransactionRepository.save(txn);
         });
 
-        if ("PAID".equalsIgnoreCase(status)) {
+        if ("PAID".equals(normalizedStatus)) {
             publishEvent("bill.paid", bill.getTenantId(),
                     "Hóa đơn tháng " + bill.getMonthYear() + " đã được xác nhận thanh toán",
-                    "Chủ trọ đã xác nhận thanh toán thành công hóa đơn tháng " + bill.getMonthYear() + " với tổng tiền: " + bill.getTotalAmount() + " đ.",
+                    "Chủ trọ đã xác nhận thu đủ tiền hóa đơn tháng " + bill.getMonthYear() + " (" + bill.getTotalAmount() + " đ).",
+                    bill.getId());
+        } else if ("UNPAID".equals(normalizedStatus) && "PENDING_CONFIRM".equalsIgnoreCase(previousStatus)) {
+            publishEvent("bill.confirm_rejected", bill.getTenantId(),
+                    "Chủ trọ chưa nhận được tiền hóa đơn #HDN-" + bill.getId(),
+                    "Chủ trọ chưa xác nhận được khoản chuyển cho kỳ " + bill.getMonthYear() + ". Vui lòng kiểm tra lại giao dịch hoặc liên hệ chủ trọ.",
                     bill.getId());
         }
 
@@ -161,7 +222,7 @@ public class BillingService {
     }
 
     /**
-     * Sinh mã QR thanh toán chuẩn VietQR SePay cho hóa đơn tiền trọ
+     * Lấy thông tin mã QR & thanh toán cho người thuê (hỗ trợ cả QR cá nhân lẫn VietQR SePay tự động)
      */
     @Transactional
     public BillPaymentQrResponse createBillPaymentQR(Long userId, Long billId) {
@@ -172,50 +233,41 @@ public class BillingService {
             throw new BadRequestException("Bạn không có quyền truy cập thanh toán hóa đơn này");
         }
 
-        String targetBank = (bill.getBankName() != null && !bill.getBankName().isBlank()) ? bill.getBankName() : bankCode;
-        String targetAccount = (bill.getBankAccount() != null && !bill.getBankAccount().isBlank()) ? bill.getBankAccount() : bankAccount;
-        String targetHolder = (bill.getBankOwner() != null && !bill.getBankOwner().isBlank()) ? bill.getBankOwner() : accountHolder;
+        String mode = bill.getPaymentMode() != null ? bill.getPaymentMode() : "PERSONAL_QR";
+        String targetBank = "SEPAY_AUTO".equalsIgnoreCase(mode) ? bankCode : bill.getBankName();
+        String targetAccount = "SEPAY_AUTO".equalsIgnoreCase(mode) ? bankAccount : bill.getBankAccount();
+        String targetHolder = "SEPAY_AUTO".equalsIgnoreCase(mode) ? accountHolder : bill.getBankOwner();
 
         String paymentCode = "BILL" + bill.getId();
         String qrUrl = bill.getQrImageUrl();
-        if (qrUrl == null || qrUrl.isBlank()) {
-            String encodedHolder = URLEncoder.encode(targetHolder, StandardCharsets.UTF_8);
-            String encodedCode = URLEncoder.encode(paymentCode, StandardCharsets.UTF_8);
-            long amountLong = bill.getTotalAmount().longValue();
 
-            qrUrl = String.format(
-                    "https://img.vietqr.io/image/%s-%s-compact2.png?amount=%d&addInfo=%s&accountName=%s",
-                    targetBank,
-                    targetAccount,
-                    amountLong,
-                    encodedCode,
-                    encodedHolder
-            );
+        if ((qrUrl == null || qrUrl.isBlank()) && targetBank != null && targetAccount != null) {
+            qrUrl = buildVietQrUrl(targetBank, targetAccount, bill.getTotalAmount(), paymentCode, targetHolder);
             bill.setQrImageUrl(qrUrl);
             billRepository.save(bill);
         }
 
-        // Lưu bản ghi giao dịch chờ thanh toán
-        PaymentTransaction txn = paymentTransactionRepository.findByVnpTxnRef(paymentCode)
-                .orElse(null);
-
-        if (txn == null) {
-            txn = PaymentTransaction.builder()
-                    .userId(userId)
-                    .billId(billId)
-                    .transactionType("BILL_PAYMENT")
-                    .amount(bill.getTotalAmount())
-                    .paymentMethod("SEPAY_VIETQR")
-                    .vnpTxnRef(paymentCode)
-                    .status(bill.getStatus().equals("PAID") ? "SUCCESS" : "PENDING")
-                    .build();
-        } else {
-            txn.setAmount(bill.getTotalAmount());
-            if ("PAID".equalsIgnoreCase(bill.getStatus())) {
-                txn.setStatus("SUCCESS");
+        // Chỉ tạo PaymentTransaction SePay cho chế độ SEPAY_AUTO hoặc khi có đầy đủ STK
+        if ("SEPAY_AUTO".equalsIgnoreCase(mode) || (targetBank != null && targetAccount != null)) {
+            PaymentTransaction txn = paymentTransactionRepository.findByVnpTxnRef(paymentCode).orElse(null);
+            if (txn == null) {
+                txn = PaymentTransaction.builder()
+                        .userId(userId)
+                        .billId(billId)
+                        .transactionType("BILL_PAYMENT")
+                        .amount(bill.getTotalAmount())
+                        .paymentMethod("SEPAY_AUTO".equalsIgnoreCase(mode) ? "SEPAY_VIETQR" : "PERSONAL_TRANSFER")
+                        .vnpTxnRef(paymentCode)
+                        .status("PAID".equalsIgnoreCase(bill.getStatus()) ? "SUCCESS" : "PENDING")
+                        .build();
+            } else {
+                txn.setAmount(bill.getTotalAmount());
+                if ("PAID".equalsIgnoreCase(bill.getStatus())) {
+                    txn.setStatus("SUCCESS");
+                }
             }
+            paymentTransactionRepository.save(txn);
         }
-        paymentTransactionRepository.save(txn);
 
         return BillPaymentQrResponse.builder()
                 .billId(bill.getId())
@@ -223,10 +275,14 @@ public class BillingService {
                 .monthYear(bill.getMonthYear())
                 .amount(bill.getTotalAmount())
                 .paymentCode(paymentCode)
+                .paymentMode(mode)
                 .qrImageUrl(qrUrl)
                 .bankName(targetBank)
                 .bankAccount(targetAccount)
                 .accountHolder(targetHolder)
+                .landlordZalo(bill.getLandlordZalo())
+                .landlordFacebook(bill.getLandlordFacebook())
+                .landlordEmail(bill.getLandlordEmail())
                 .status(bill.getStatus())
                 .build();
     }
@@ -238,7 +294,6 @@ public class BillingService {
     public boolean handleSepayWebhook(SepayWebhookRequest webhook, String authHeader) {
         if (webhook == null) return false;
 
-        // 1. Kiểm tra xác thực Webhook Token / API Key nếu có cấu hình
         String expectedKey = (sepayApiKey != null && !sepayApiKey.isBlank()) ? sepayApiKey : sepayWebhookToken;
         if (expectedKey != null && !expectedKey.isBlank()) {
             if (authHeader == null || (!authHeader.contains(expectedKey) && !authHeader.equalsIgnoreCase("Apikey " + expectedKey))) {
@@ -247,7 +302,6 @@ public class BillingService {
             }
         }
 
-        // 2. Chỉ xử lý tiền vào (in) hoặc transferAmount > 0
         if (webhook.getTransferAmount() == null || webhook.getTransferAmount().compareTo(BigDecimal.ZERO) <= 0) {
             log.info("[SePay Bill Webhook] Bỏ qua giao dịch không phải nạp tiền: {}", webhook);
             return false;
@@ -257,7 +311,6 @@ public class BillingService {
                 + (webhook.getCode() != null ? webhook.getCode() : "");
         String normalized = content.toUpperCase().replaceAll("[^A-Z0-9]", "");
 
-        // 3. Trích xuất mã hóa đơn BILL<id> từ nội dung chuyển khoản
         Matcher matcher = Pattern.compile("BILL(\\d+)").matcher(normalized);
         if (!matcher.find()) {
             log.warn("[SePay Bill Webhook] Không tìm thấy mã hóa đơn (BILL<id>) trong nội dung: {}", content);
@@ -271,7 +324,6 @@ public class BillingService {
             return false;
         }
 
-        // 4. XỬ LÝ IDEMPOTENCY: Kiểm tra xem giao dịch SePay này đã được ghi nhận trước đó chưa
         String sepayTxnNo = webhook.getId() != null ? String.valueOf(webhook.getId()) : webhook.getReferenceCode();
         String txnRef = "SEPAY_" + (sepayTxnNo != null ? sepayTxnNo : (billId + "_" + System.currentTimeMillis()));
         if (sepayTxnNo != null && paymentTransactionRepository.findByVnpTxnRef(txnRef).isPresent()) {
@@ -280,11 +332,10 @@ public class BillingService {
         }
 
         if ("PAID".equalsIgnoreCase(bill.getStatus())) {
-            log.info("[SePay Bill Webhook] [Idempotent] Hóa đơn #{} đã được gạch nợ PAID trước đó. Trả về thành công để SePay ngừng retry.", billId);
+            log.info("[SePay Bill Webhook] [Idempotent] Hóa đơn #{} đã được gạch nợ PAID trước đó.", billId);
             return true;
         }
 
-        // 5. GHI NHẬN GIAO DỊCH VÀO PAYMENT TRANSACTIONS VỚI STATUS SUCCESS
         PaymentTransaction txn = PaymentTransaction.builder()
                 .userId(bill.getTenantId())
                 .billId(bill.getId())
@@ -298,22 +349,16 @@ public class BillingService {
                 .build();
         paymentTransactionRepository.save(txn);
 
-        // 6. ĐỐI SOÁT CỘNG DỒN SỐ TIỀN ĐÃ THANH TOÁN (Hỗ trợ chia tiền / thanh toán từng phần cho phòng ở ghép)
         BigDecimal totalPaid = paymentTransactionRepository.findByBillId(billId).stream()
                 .filter(t -> "SUCCESS".equalsIgnoreCase(t.getStatus()))
                 .map(PaymentTransaction::getAmount)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        log.info("[SePay Bill Webhook] Hóa đơn #{}, Tổng tiền: {} đ, Đã thanh toán cộng dồn: {} đ",
-                billId, bill.getTotalAmount(), totalPaid);
-
         if (totalPaid.compareTo(bill.getTotalAmount()) >= 0) {
-            // Đã trả đủ hoặc thừa -> Gạch nợ hoàn tất
             bill.setStatus("PAID");
             billRepository.save(bill);
 
-            // Bắn sự kiện RabbitMQ thông báo cho Chủ trọ & Người thuê
             publishEvent("bill.paid", bill.getLandlordId(),
                     "Hóa đơn tháng " + bill.getMonthYear() + " đã được thanh toán đủ",
                     "Đã nhận đủ số tiền: " + totalPaid + " đ cho hóa đơn tháng " + bill.getMonthYear() + " qua VietQR SePay.",
@@ -323,10 +368,7 @@ public class BillingService {
                     "Thanh toán hóa đơn tháng " + bill.getMonthYear() + " thành công",
                     "Hệ thống đã tự động gạch nợ thành công hóa đơn tiền phòng tháng " + bill.getMonthYear() + ".",
                     bill.getId());
-
-            log.info("[SePay Bill Webhook] Đã gạch nợ PAID hóa đơn #{} thành công", billId);
         } else {
-            // Thanh toán một phần (Partial Payment)
             bill.setStatus("PARTIALLY_PAID");
             billRepository.save(bill);
 
@@ -340,9 +382,6 @@ public class BillingService {
                     "Ghi nhận thanh toán một phần hóa đơn tháng " + bill.getMonthYear(),
                     "Đã ghi nhận chuyển khoản " + webhook.getTransferAmount() + " đ. Số tiền còn lại cần đóng: " + remaining + " đ.",
                     bill.getId());
-
-            log.info("[SePay Bill Webhook] Hóa đơn #{} đã thanh toán 1 phần: {}/{}. Còn lại: {}",
-                    billId, totalPaid, bill.getTotalAmount(), remaining);
         }
 
         return true;

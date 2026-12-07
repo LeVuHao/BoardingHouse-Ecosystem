@@ -1,771 +1,359 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
-  ScrollView,
-  Image,
   Alert,
+  ScrollView,
   Modal,
   TextInput,
-  ActivityIndicator,
-  RefreshControl,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
-import apiClient from '../../api/client';
-import { API_ENDPOINTS } from '../../constants/config';
+import { authApi, notificationApi } from '../../api';
+import { getApiBaseUrl } from '../../constants/config';
+import { updateClientBaseUrl } from '../../api/client';
+import CustomButton from '../../components/CustomButton';
+import { COLORS, SIZES, SHADOWS } from '../../constants/theme';
 
-export default function ProfileScreen({ navigation }) {
-  const { user, isAuthenticated, logout, updateProfile, changePassword, refreshProfile } = useAuth();
+export const ProfileScreen = ({ navigation }) => {
+  const { user, logout } = useAuth();
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  const [refreshing, setRefreshing] = useState(false);
-  const [unreadNotifications, setUnreadNotifications] = useState(2);
-  const [activeTicketsCount, setActiveTicketsCount] = useState(1);
+  // Modal đổi mật khẩu
+  const [pwModal, setPwModal] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
 
-  // Modal Sửa hồ sơ
-  const [editModalVisible, setEditModalVisible] = useState(false);
-  const [editFullName, setEditFullName] = useState('');
-  const [editPhone, setEditPhone] = useState('');
-  const [editIdCard, setEditIdCard] = useState('');
-  const [editLoading, setEditLoading] = useState(false);
+  // Modal cấu hình Server API
+  const [serverModal, setServerModal] = useState(false);
+  const [serverUrl, setServerUrl] = useState(getApiBaseUrl());
 
-  // Modal Đổi mật khẩu
-  const [pwdModalVisible, setPwdModalVisible] = useState(false);
-  const [currentPwd, setCurrentPwd] = useState('');
-  const [newPwd, setNewPwd] = useState('');
-  const [confirmNewPwd, setConfirmNewPwd] = useState('');
-  const [pwdLoading, setPwdLoading] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setServerUrl(getApiBaseUrl());
+      notificationApi
+        .getUnreadCount()
+        .then((res) => {
+          const count = res?.data?.count ?? res?.count ?? 0;
+          setUnreadCount(Number(count) || 0);
+        })
+        .catch(() => {});
+    }, [])
+  );
 
-  // Lấy số lượng thông báo chưa đọc & ticket mở
-  const fetchCounts = async () => {
-    if (!isAuthenticated) return;
-    try {
-      // Đếm thông báo chưa đọc
-      const resNotify = await apiClient.get(API_ENDPOINTS.NOTIFICATIONS_UNREAD);
-      if (resNotify.data?.data?.count !== undefined) {
-        setUnreadNotifications(resNotify.data.data.count);
-      }
-    } catch (e) {
-      // Giữ mock count mặc định
-    }
-
-    try {
-      // Đếm ticket sự cố
-      const resTickets = await apiClient.get(API_ENDPOINTS.MY_MAINTENANCE_TICKETS);
-      const tickets = resTickets.data?.data || resTickets.data;
-      if (Array.isArray(tickets)) {
-        const active = tickets.filter(
-          (t) => t.status === 'OPEN' || t.status === 'IN_PROGRESS'
-        ).length;
-        setActiveTicketsCount(active);
-      }
-    } catch (e) {
-      // Giữ mock count mặc định
-    }
-  };
-
-  useEffect(() => {
-    fetchCounts();
-  }, [isAuthenticated]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await refreshProfile();
-    await fetchCounts();
-    setRefreshing(false);
-  };
-
-  // Mở modal sửa thông tin
-  const openEditModal = () => {
-    setEditFullName(user?.fullName || '');
-    setEditPhone(user?.phoneNumber || '');
-    setEditIdCard(user?.idCardNumber || '');
-    setEditModalVisible(true);
-  };
-
-  // Lưu sửa thông tin
-  const handleSaveProfile = async () => {
-    if (!editFullName.trim()) {
-      Alert.alert('Lỗi', 'Họ và tên không được để trống');
-      return;
-    }
-    setEditLoading(true);
-    try {
-      const res = await updateProfile({
-        fullName: editFullName.trim(),
-        phoneNumber: editPhone.trim(),
-        idCardNumber: editIdCard.trim(),
-      });
-      if (res.success) {
-        Alert.alert('Thành công', 'Đã cập nhật thông tin cá nhân!');
-        setEditModalVisible(false);
-      } else {
-        Alert.alert('Thất bại', res.message || 'Không thể cập nhật');
-      }
-    } finally {
-      setEditLoading(false);
-    }
-  };
-
-  // Đổi mật khẩu
-  const handleChangePassword = async () => {
-    if (!currentPwd) {
-      Alert.alert('Lỗi', 'Vui lòng nhập mật khẩu hiện tại');
-      return;
-    }
-    if (!newPwd || newPwd.length < 6) {
-      Alert.alert('Lỗi', 'Mật khẩu mới phải có tối thiểu 6 ký tự');
-      return;
-    }
-    if (newPwd !== confirmNewPwd) {
-      Alert.alert('Lỗi', 'Mật khẩu mới và mật khẩu xác nhận không trùng khớp');
-      return;
-    }
-
-    setPwdLoading(true);
-    try {
-      const res = await changePassword(currentPwd, newPwd);
-      if (res.success) {
-        Alert.alert('Thành công 🎉', 'Đổi mật khẩu thành công! Mật khẩu mới đã có hiệu lực.');
-        setCurrentPwd('');
-        setNewPwd('');
-        setConfirmNewPwd('');
-        setPwdModalVisible(false);
-      } else {
-        Alert.alert('Thất bại', res.message || 'Đổi mật khẩu không thành công');
-      }
-    } finally {
-      setPwdLoading(false);
-    }
-  };
-
-  // Đăng xuất an toàn
   const handleLogout = () => {
-    Alert.alert(
-      'Xác nhận đăng xuất',
-      'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản Roomily không?',
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Đăng xuất',
-          style: 'destructive',
-          onPress: async () => {
-            await logout();
-          },
-        },
-      ]
-    );
+    Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất khỏi ứng dụng không?', [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Đăng Xuất',
+        style: 'destructive',
+        onPress: () => logout(),
+      },
+    ]);
   };
 
-  // Giao diện Khách (chưa đăng nhập)
-  if (!isAuthenticated) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-        <View style={styles.guestContainer}>
-          <View style={styles.guestIconBox}>
-            <Ionicons name="person-circle-outline" size={76} color="#6366F1" />
-          </View>
-          <Text style={styles.guestTitle}>Chào mừng bạn đến với Roomily</Text>
-          <Text style={styles.guestSubtitle}>
-            Đăng nhập tài khoản để quản lý hợp đồng thuê phòng, thanh toán hóa đơn, xem thông báo và gửi báo hỏng điện nước tức thì.
-          </Text>
+  const handleChangePassword = async () => {
+    if (!currentPassword || !newPassword) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập mật khẩu hiện tại và mật khẩu mới.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      Alert.alert('Mật khẩu yếu', 'Mật khẩu mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+    try {
+      setSavingPw(true);
+      await authApi.changePassword({ currentPassword, newPassword });
+      Alert.alert('Thành công', 'Đã đổi mật khẩu thành công!');
+      setPwModal(false);
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (e) {
+      Alert.alert('Không thể đổi mật khẩu', e?.message || 'Mật khẩu hiện tại không đúng.');
+    } finally {
+      setSavingPw(false);
+    }
+  };
 
-          <TouchableOpacity
-            style={styles.guestLoginBtn}
-            onPress={() => navigation.navigate('Login')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="log-in-outline" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-            <Text style={styles.guestLoginText}>Đăng nhập ngay</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.guestRegisterBtn}
-            onPress={() => navigation.navigate('Register')}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.guestRegisterText}>Chưa có tài khoản? Đăng ký</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  // Vai trò hiển thị
-  const roleName =
-    user?.role === 'LANDLORD'
-      ? 'Chủ nhà trọ'
-      : user?.role === 'ADMIN'
-      ? 'Quản trị viên'
-      : 'Sinh viên thuê trọ';
+  const handleSaveServerUrl = async () => {
+    const resolved = await updateClientBaseUrl(serverUrl);
+    setServerUrl(resolved);
+    setServerModal(false);
+    Alert.alert('Đã cập nhật Server API', `Đang kết nối tới:\n${resolved}`);
+  };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
-        {/* Header Profile Card */}
-        <View style={styles.profileCard}>
-          <View style={styles.avatarRow}>
-            <View style={styles.avatarWrapper}>
-              {user?.avatarUrl ? (
-                <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} />
-              ) : (
-                <View style={styles.avatarFallback}>
-                  <Text style={styles.avatarInitial}>
-                    {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'U'}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.verifiedDot}>
-                <Ionicons name="checkmark" size={12} color="#FFFFFF" />
-              </View>
-            </View>
-
-            <View style={styles.profileMeta}>
-              <Text style={styles.userName}>{user?.fullName || 'Người dùng Roomily'}</Text>
-              <Text style={styles.userEmail}>{user?.email}</Text>
-              <View style={styles.roleBadge}>
-                <Ionicons
-                  name={user?.role === 'LANDLORD' ? 'business' : 'school'}
-                  size={12}
-                  color="#4F46E5"
-                  style={{ marginRight: 4 }}
-                />
-                <Text style={styles.roleText}>{roleName}</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Dòng tóm tắt thông tin */}
-          <View style={styles.infoRow}>
-            <View style={styles.infoCol}>
-              <Text style={styles.infoLabel}>Điện thoại</Text>
-              <Text style={styles.infoValue}>{user?.phoneNumber || 'Chưa cập nhật'}</Text>
-            </View>
-            <View style={styles.infoDivider} />
-            <View style={styles.infoCol}>
-              <Text style={styles.infoLabel}>CCCD / CMND</Text>
-              <Text style={styles.infoValue}>{user?.idCardNumber || 'Chưa định danh'}</Text>
-            </View>
-          </View>
+    <ScrollView style={styles.container}>
+      <View style={styles.profileCard}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>
+            {(user?.fullName || user?.email || 'U').charAt(0).toUpperCase()}
+          </Text>
         </View>
-
-        {/* Khối Truy cập nhanh Phân hệ Hùng phụ trách */}
-        <Text style={styles.sectionHeading}>Dịch vụ & Tiện ích sinh viên</Text>
-
-        <View style={styles.menuContainer}>
-          {/* Trung tâm thông báo */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => navigation.navigate('Notifications')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.menuIconBox, { backgroundColor: '#EEF2FF' }]}>
-              <Ionicons name="notifications" size={22} color="#6366F1" />
-            </View>
-            <View style={styles.menuInfo}>
-              <Text style={styles.menuTitle}>Trung tâm thông báo</Text>
-              <Text style={styles.menuSub}>Hợp đồng duyệt, hóa đơn mới, cập nhật trọ</Text>
-            </View>
-            {unreadNotifications > 0 ? (
-              <View style={styles.badgePill}>
-                <Text style={styles.badgePillText}>{unreadNotifications} mới</Text>
-              </View>
-            ) : null}
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-          </TouchableOpacity>
-
-          {/* Báo hỏng điện nước & thiết bị */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => navigation.navigate('MaintenanceTickets')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.menuIconBox, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="construct" size={22} color="#D97706" />
-            </View>
-            <View style={styles.menuInfo}>
-              <Text style={styles.menuTitle}>Báo hỏng điện nước & Thiết bị</Text>
-              <Text style={styles.menuSub}>Yêu cầu sửa bóng đèn, vòi nước, máy lạnh</Text>
-            </View>
-            {activeTicketsCount > 0 ? (
-              <View style={[styles.badgePill, { backgroundColor: '#FDE68A' }]}>
-                <Text style={[styles.badgePillText, { color: '#92400E' }]}>
-                  {activeTicketsCount} đang xử lý
-                </Text>
-              </View>
-            ) : null}
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-          </TouchableOpacity>
+        <Text style={styles.name}>{user?.fullName || 'Người dùng Roomily'}</Text>
+        <Text style={styles.email}>{user?.email || 'user@roomily.vn'}</Text>
+        {!!user?.phoneNumber && <Text style={styles.phone}>📞 {user.phoneNumber}</Text>}
+        <View style={styles.roleBadge}>
+          <Text style={styles.roleText}>{user?.role || 'USER'}</Text>
         </View>
+      </View>
 
-        {/* Khối Cài đặt tài khoản */}
-        <Text style={styles.sectionHeading}>Cài đặt tài khoản</Text>
+      <View style={styles.menuSection}>
+        <Text style={styles.sectionTitle}>Tiện ích Cư dân</Text>
 
-        <View style={styles.menuContainer}>
-          {/* Chỉnh sửa thông tin cá nhân */}
-          <TouchableOpacity style={styles.menuItem} onPress={openEditModal} activeOpacity={0.7}>
-            <View style={[styles.menuIconBox, { backgroundColor: '#F1F5F9' }]}>
-              <Ionicons name="create-outline" size={22} color="#334155" />
-            </View>
-            <View style={styles.menuInfo}>
-              <Text style={styles.menuTitle}>Chỉnh sửa thông tin cá nhân</Text>
-              <Text style={styles.menuSub}>Họ tên, số điện thoại, số CCCD</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-          </TouchableOpacity>
-
-          {/* Đổi mật khẩu */}
-          <TouchableOpacity style={styles.menuItem} onPress={() => setPwdModalVisible(true)} activeOpacity={0.7}>
-            <View style={[styles.menuIconBox, { backgroundColor: '#F1F5F9' }]}>
-              <Ionicons name="key-outline" size={22} color="#334155" />
-            </View>
-            <View style={styles.menuInfo}>
-              <Text style={styles.menuTitle}>Đổi mật khẩu đăng nhập</Text>
-              <Text style={styles.menuSub}>Bảo mật tài khoản của bạn</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Nút Đăng xuất an toàn */}
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
-          <Ionicons name="log-out-outline" size={20} color="#EF4444" style={{ marginRight: 8 }} />
-          <Text style={styles.logoutText}>Đăng xuất khỏi tài khoản</Text>
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('MyContracts')}
+        >
+          <Text style={styles.menuIcon}>📑</Text>
+          <Text style={styles.menuLabel}>Hợp đồng & Trọ của tôi</Text>
+          <Text style={styles.menuChevron}>›</Text>
         </TouchableOpacity>
 
-        <Text style={styles.versionText}>Roomily Mobile v1.0.0 • Phân hệ Quản trị & Cá nhân</Text>
-      </ScrollView>
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('MyBills')}
+        >
+          <Text style={styles.menuIcon}>🧾</Text>
+          <Text style={styles.menuLabel}>Hóa đơn & Thanh toán QR</Text>
+          <Text style={styles.menuChevron}>›</Text>
+        </TouchableOpacity>
 
-      {/* MODAL: SỬA HỒ SƠ */}
-      <Modal visible={editModalVisible} animationType="slide" transparent>
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('MaintenanceTickets')}
+        >
+          <Text style={styles.menuIcon}>🔧</Text>
+          <Text style={styles.menuLabel}>Báo hỏng & Bảo trì phòng</Text>
+          <Text style={styles.menuChevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('Notifications')}
+        >
+          <Text style={styles.menuIcon}>🔔</Text>
+          <Text style={styles.menuLabel}>Thông báo hệ thống</Text>
+          {unreadCount > 0 && (
+            <View style={styles.badgeCount}>
+              <Text style={styles.badgeCountText}>{unreadCount}</Text>
+            </View>
+          )}
+          <Text style={styles.menuChevron}>›</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.menuSection}>
+        <Text style={styles.sectionTitle}>Bảo mật & Kết nối</Text>
+
+        <TouchableOpacity style={styles.menuItem} onPress={() => setPwModal(true)}>
+          <Text style={styles.menuIcon}>🔒</Text>
+          <Text style={styles.menuLabel}>Đổi mật khẩu</Text>
+          <Text style={styles.menuChevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.menuItem} onPress={() => setServerModal(true)}>
+          <Text style={styles.menuIcon}>🌐</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.menuLabel}>Địa chỉ Server API</Text>
+            <Text style={styles.menuSub} numberOfLines={1}>
+              {getApiBaseUrl()}
+            </Text>
+          </View>
+          <Text style={styles.menuChevron}>›</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.menuSection}>
+        <Text style={styles.sectionTitle}>Thông tin ứng dụng</Text>
+        <View style={styles.menuItem}>
+          <Text style={styles.menuIcon}>📱</Text>
+          <Text style={styles.menuLabel}>Phiên bản Mobile</Text>
+          <Text style={styles.menuValue}>1.0.0 (Demo)</Text>
+        </View>
+        <View style={styles.menuItem}>
+          <Text style={styles.menuIcon}>🏢</Text>
+          <Text style={styles.menuLabel}>Nhóm phát triển</Text>
+          <Text style={styles.menuValue}>Hảo - Huy - Hùng - Hoàng</Text>
+        </View>
+      </View>
+
+      <View style={styles.logoutContainer}>
+        <CustomButton title="Đăng Xuất Tài Khoản" variant="outline" onPress={handleLogout} />
+      </View>
+
+      {/* Modal Đổi mật khẩu */}
+      <Modal
+        visible={pwModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPwModal(false)}
+      >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Chỉnh sửa thông tin</Text>
-              <TouchableOpacity onPress={() => setEditModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#64748B" />
+              <Text style={styles.modalTitle}>Đổi Mật Khẩu</Text>
+              <TouchableOpacity onPress={() => setPwModal(false)}>
+                <Ionicons name="close" size={22} color={COLORS.text} />
               </TouchableOpacity>
             </View>
-
-            <View style={styles.modalBody}>
-              <Text style={styles.modalInputLabel}>Họ và tên *</Text>
-              <TextInput
-                style={styles.modalInput}
-                value={editFullName}
-                onChangeText={setEditFullName}
-                placeholder="Nhập họ và tên"
-              />
-
-              <Text style={styles.modalInputLabel}>Số điện thoại</Text>
-              <TextInput
-                style={styles.modalInput}
-                value={editPhone}
-                onChangeText={setEditPhone}
-                placeholder="Nhập số điện thoại"
-                keyboardType="phone-pad"
-              />
-
-              <Text style={styles.modalInputLabel}>Số CCCD / CMND</Text>
-              <TextInput
-                style={styles.modalInput}
-                value={editIdCard}
-                onChangeText={setEditIdCard}
-                placeholder="12 chữ số căn cước"
-                keyboardType="number-pad"
-              />
-
-              <TouchableOpacity
-                style={[styles.modalSubmitBtn, editLoading && { opacity: 0.6 }]}
-                onPress={handleSaveProfile}
-                disabled={editLoading}
-              >
-                {editLoading ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <Text style={styles.modalSubmitText}>Lưu thay đổi</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+            <TextInput
+              style={styles.input}
+              placeholder="Mật khẩu hiện tại"
+              secureTextEntry
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
+              secureTextEntry
+              value={newPassword}
+              onChangeText={setNewPassword}
+            />
+            <CustomButton title="Cập Nhật Mật Khẩu" onPress={handleChangePassword} loading={savingPw} />
           </View>
         </View>
       </Modal>
 
-      {/* MODAL: ĐỔI MẬT KHẨU */}
-      <Modal visible={pwdModalVisible} animationType="slide" transparent>
+      {/* Modal Cấu hình Server API */}
+      <Modal
+        visible={serverModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setServerModal(false)}
+      >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Đổi mật khẩu</Text>
-              <TouchableOpacity onPress={() => setPwdModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#64748B" />
+              <Text style={styles.modalTitle}>Cấu hình Backend API URL</Text>
+              <TouchableOpacity onPress={() => setServerModal(false)}>
+                <Ionicons name="close" size={22} color={COLORS.text} />
               </TouchableOpacity>
             </View>
-
-            <View style={styles.modalBody}>
-              <Text style={styles.modalInputLabel}>Mật khẩu hiện tại *</Text>
-              <TextInput
-                style={styles.modalInput}
-                value={currentPwd}
-                onChangeText={setCurrentPwd}
-                placeholder="Mật khẩu đang sử dụng"
-                secureTextEntry
-              />
-
-              <Text style={styles.modalInputLabel}>Mật khẩu mới (tối thiểu 6 ký tự) *</Text>
-              <TextInput
-                style={styles.modalInput}
-                value={newPwd}
-                onChangeText={setNewPwd}
-                placeholder="Nhập mật khẩu mới"
-                secureTextEntry
-              />
-
-              <Text style={styles.modalInputLabel}>Xác nhận mật khẩu mới *</Text>
-              <TextInput
-                style={styles.modalInput}
-                value={confirmNewPwd}
-                onChangeText={setConfirmNewPwd}
-                placeholder="Nhập lại mật khẩu mới"
-                secureTextEntry
-              />
-
-              <TouchableOpacity
-                style={[styles.modalSubmitBtn, pwdLoading && { opacity: 0.6 }]}
-                onPress={handleChangePassword}
-                disabled={pwdLoading}
-              >
-                {pwdLoading ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <Text style={styles.modalSubmitText}>Xác nhận đổi mật khẩu</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+            <Text style={styles.modalHint}>
+              Dán link Cloudflare Tunnel (https://...trycloudflare.com/api/v1) hoặc IP LAN máy chủ
+              để test trên điện thoại thật:
+            </Text>
+            <TextInput
+              style={styles.input}
+              value={serverUrl}
+              onChangeText={setServerUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="http://192.168.1.x:8080/api/v1"
+            />
+            <CustomButton title="Lưu Địa Chỉ API" onPress={handleSaveServerUrl} />
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </ScrollView>
   );
-}
+};
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 40,
-  },
-  // Guest state
-  guestContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
-  },
-  guestIconBox: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: '#EEF2FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-  },
-  guestTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#1E293B',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  guestSubtitle: {
-    fontSize: 14,
-    color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 28,
-  },
-  guestLoginBtn: {
-    flexDirection: 'row',
-    backgroundColor: '#6366F1',
-    width: '100%',
-    height: 50,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-    shadowColor: '#6366F1',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  guestLoginText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  guestRegisterBtn: {
-    paddingVertical: 10,
-  },
-  guestRegisterText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#6366F1',
-  },
-  // Profile card
+  container: { flex: 1, backgroundColor: COLORS.background },
   profileCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 22,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  avatarRow: {
-    flexDirection: 'row',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
+    paddingVertical: 26,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    ...SHADOWS.sm,
   },
-  avatarWrapper: {
-    position: 'relative',
-    marginRight: 16,
-  },
-  avatarImage: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-  },
-  avatarFallback: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#6366F1',
-    alignItems: 'center',
+  avatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: COLORS.primaryLight,
     justifyContent: 'center',
-  },
-  avatarInitial: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  verifiedDot: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#10B981',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
     alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 12,
   },
-  profileMeta: {
-    flex: 1,
-  },
-  userName: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 2,
-  },
-  userEmail: {
-    fontSize: 13,
-    color: '#64748B',
-    marginBottom: 6,
-  },
+  avatarText: { fontSize: 28, fontWeight: '700', color: COLORS.primary },
+  name: { fontSize: SIZES.lg, fontWeight: '700', color: COLORS.text },
+  email: { fontSize: SIZES.sm, color: COLORS.textMuted, marginTop: 2 },
+  phone: { fontSize: SIZES.xs, color: COLORS.textMuted, marginTop: 3 },
   roleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: SIZES.radiusFull,
+    marginTop: 8,
   },
-  roleText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#4F46E5',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    marginTop: 18,
-    paddingTop: 16,
+  roleText: { fontSize: SIZES.xs, color: COLORS.primary, fontWeight: '700' },
+  menuSection: {
+    backgroundColor: COLORS.cardBg,
+    marginTop: 14,
+    paddingHorizontal: 16,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
   },
-  infoCol: {
-    flex: 1,
-  },
-  infoDivider: {
-    width: 1,
-    backgroundColor: '#E2E8F0',
-    marginHorizontal: 16,
-  },
-  infoLabel: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginBottom: 2,
-    fontWeight: '600',
-  },
-  infoValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  // Menu
-  sectionHeading: {
-    fontSize: 14,
+  sectionTitle: {
+    fontSize: SIZES.xs,
     fontWeight: '700',
-    color: '#64748B',
+    color: COLORS.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 10,
-    marginLeft: 4,
-  },
-  menuContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    paddingVertical: 6,
-    marginBottom: 22,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
+    marginTop: 14,
+    marginBottom: 6,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
     paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
+    borderTopWidth: 1,
+    borderTopColor: COLORS.background,
   },
-  menuIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  menuInfo: {
-    flex: 1,
-  },
-  menuTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1E293B',
-  },
-  menuSub: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginTop: 2,
-  },
-  badgePill: {
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  menuIcon: { fontSize: 18, marginRight: 12 },
+  menuLabel: { flex: 1, fontSize: SIZES.md, color: COLORS.text, fontWeight: '500' },
+  menuSub: { fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
+  menuValue: { fontSize: SIZES.sm, color: COLORS.textMuted },
+  menuChevron: { fontSize: 20, color: COLORS.textLight, marginLeft: 8 },
+  badgeCount: {
+    backgroundColor: COLORS.danger,
     borderRadius: 10,
-    marginRight: 6,
-  },
-  badgePillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#4F46E5',
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FEE2E2',
-    borderRadius: 14,
-    height: 48,
+    minWidth: 20,
+    height: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 4,
-    marginBottom: 16,
+    paddingHorizontal: 6,
   },
-  logoutText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#EF4444',
-  },
-  versionText: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: '#94A3B8',
-  },
-  // Modal
+  badgeCountText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  logoutContainer: { padding: 20, marginBottom: 24 },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(15,23,42,0.55)',
+    justifyContent: 'center',
+    padding: 20,
   },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: 36,
+  modalCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 12,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  modalBody: {
-    gap: 12,
-  },
-  modalInputLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  modalInput: {
-    backgroundColor: '#F8FAFC',
+  modalTitle: { fontSize: 17, fontWeight: '800', color: COLORS.text },
+  modalHint: { fontSize: 12, color: COLORS.textMuted, marginBottom: 10, lineHeight: 18 },
+  input: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    height: 46,
-    paddingHorizontal: 14,
+    borderColor: COLORS.border,
+    borderRadius: SIZES.radiusSm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     fontSize: 14,
-    color: '#1E293B',
-  },
-  modalSubmitBtn: {
-    backgroundColor: '#6366F1',
-    borderRadius: 12,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12,
-  },
-  modalSubmitText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
+    color: COLORS.text,
+    marginBottom: 12,
   },
 });
+
+export default ProfileScreen;

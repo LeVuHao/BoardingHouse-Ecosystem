@@ -20,13 +20,18 @@ public interface ForumPostRepository extends JpaRepository<ForumPost, Long> {
 
     Page<ForumPost> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
-    /** Bài đăng hiển thị công khai: đang mở, đã được Admin duyệt, khu trọ không bị ẩn/xóa,
-     *  và NẾU phòng đã có người thuê (isRented = true) thì CHỈ HIỂN THỊ khi đang cần tìm người ở ghép (roommateNeeded = true). */
+    /** Bài đăng hiển thị công khai: đang mở, đã được Admin duyệt, khu trọ không bị ẩn/xóa.
+     *  Ưu tiên xếp hàng đầu:
+     *   0 = Còn trống (chưa có người thuê)
+     *   1 = Đã có người thuê nhưng đang tìm bạn ở ghép
+     *   2 = Đã có người thuê kín chỗ (đẩy xuống cuối danh sách để vẫn xem được đánh giá/uy tín). */
     @Query("SELECT p FROM ForumPost p WHERE p.status = 'ACTIVE' AND p.moderationStatus = 'APPROVED' " +
-           "AND (p.isRented = false OR p.roommateNeeded = true) " +
            "AND (p.roomId IS NULL OR p.roomId NOT IN " +
            "(SELECT r.id FROM Room r WHERE r.property.status <> 'ACTIVE')) " +
-           "ORDER BY p.createdAt DESC")
+           "ORDER BY CASE " +
+           "WHEN (p.isRented IS NULL OR p.isRented = false) THEN 0 " +
+           "WHEN p.roommateNeeded = true THEN 1 " +
+           "ELSE 2 END ASC, p.createdAt DESC")
     Page<ForumPost> findPublicPosts(Pageable pageable);
 
     /** Admin: lọc theo trạng thái kiểm duyệt + tìm theo tiêu đề / người đăng / địa chỉ. */

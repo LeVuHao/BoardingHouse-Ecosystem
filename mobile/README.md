@@ -1,53 +1,57 @@
-# 📱 ROOMILY MOBILE APP (REACT NATIVE / EXPO)
+# 📱 Roomily Mobile App (React Native & Expo)
 
-Dự án ứng dụng di động cho nền tảng quản lý phòng trọ sinh viên **Roomily**.
-
----
-
-## 🛠️ PHÂN HỆ DO VÕ GIA HUY PHỤ TRÁCH (ĐÃ HOÀN THÀNH 100% GIAO DIỆN)
-
-Huy đã xây dựng hoàn chỉnh toàn bộ giao diện và tương tác cho phân hệ **Khám phá phòng trọ & Thuê phòng**:
-
-1. **`src/components/RoomCard.js`**: Card phòng trọ chuẩn Airbnb/Chợ Tốt (ảnh, giá nổi bật, diện tích, sức chứa, địa chỉ, badge "Còn phòng" / "Tìm ở ghép", badge "Đã xác minh").
-2. **`src/screens/rooms/RoomListScreen.js`**:
-   - Thanh tìm kiếm theo khu vực, trường ĐH (PTIT, HUTECH...).
-   - Bộ lọc giá dạng Chip ngang: Tất cả, Dưới 2 triệu, 2-4 triệu, Trên 4 triệu.
-   - Bộ lọc theo Quận/Huyện: TP. Thủ Đức, Bình Thạnh, Quận 10...
-   - Kéo xuống để Refresh (Pull to refresh).
-   - Tự động fallback sang Mock Data nếu Backend chưa bật.
-3. **`src/screens/rooms/RoomDetailScreen.js`**:
-   - Album ảnh trượt Carousel kèm dải ảnh thumbnail chọn nhanh.
-   - Bảng thông số: Diện tích, Tiền cọc, Sức chứa.
-   - Bảng biểu phí điện nước: Giá điện, giá nước, internet.
-   - Danh sách tiện ích có sẵn (máy lạnh, wifi, gác lửng, camera...).
-   - Khối liên hệ Chủ trọ (có nút gọi điện trực tiếp).
-   - Thanh cố định dưới cùng và Modal "Gửi Yêu Cầu Thuê Phòng" (`POST /rental/requests`).
-4. **`src/screens/rooms/MyContractsScreen.js`**:
-   - Màn hình "Trọ của tôi / Hợp đồng của tôi" (`GET /contracts/my`).
-   - Hiển thị phòng đang thuê, ngày duyệt, số tiền cọc.
-   - Khối hóa đơn tháng tích hợp sẵn nút "Thanh toán VietQR".
-5. **`App.js`**: Đã dựng sẵn Bottom Tab Navigator (5 tab: Khám phá, Trọ của tôi, Ở ghép, Hóa đơn, Tài khoản) và Stack Navigator kết nối mượt mà giữa các màn hình.
+Ứng dụng di động dành cho hệ sinh thái **Roomily - Nền tảng Tìm kiếm Phòng trọ & Kết nối Bạn ở ghép**.
 
 ---
 
-## 🚀 HƯỚNG DẪN CÀI ĐẶT & CHẠY ỨNG DỤNG
+## 🚀 Hướng Dẫn Cài Đặt & Chạy Thử Nhanh
 
-### 1. Cài đặt thư viện:
-Mở terminal tại thư mục `mobile`:
+### 1. Yêu cầu môi trường
+- Đã cài đặt **Node.js 18+**
+- Cài sẵn ứng dụng **Expo Go** trên điện thoại (Tải miễn phí trên CH Play hoặc App Store)
+
+### 2. Cài đặt Dependencies
+Mở Terminal tại thư mục `mobile`:
 ```bash
 cd mobile
 npm install
 ```
 
-### 2. Cấu hình IP máy tính:
-Mở file `src/constants/config.js`, đổi `DEV_LAN_IP` thành IP Wi-Fi của máy (xem bằng lệnh `ipconfig` trên Windows):
-```javascript
-export const DEV_LAN_IP = '192.168.100.62'; // Thay bằng IP của bạn
-```
+### 3. Cấu hình IP Máy Chủ (RẤT QUAN TRỌNG)
+Vì Mobile App chạy trên điện thoại hoặc máy ảo, `localhost` chính là cái điện thoại của bạn, không phải máy tính chạy backend. Do đó cần trỏ về IP mạng LAN của máy tính:
+1. Mở PowerShell / CMD trên máy tính, gõ:
+   ```cmd
+   ipconfig
+   ```
+2. Tìm dòng **IPv4 Address** (ví dụ: `192.168.1.15`).
+3. Mở file [src/constants/config.js](file:///d:/microservice/mobile/src/constants/config.js), đổi giá trị `DEV_LAN_IP` thành IP vừa tìm được.
+4. Đảm bảo điện thoại và máy tính đang bắt **chung một mạng Wi-Fi**.
 
-### 3. Khởi chạy app:
+### 4. Khởi chạy Ứng dụng
 ```bash
 npm start
 ```
-- Mở ứng dụng **Expo Go** trên điện thoại (tải miễn phí trên App Store / Google Play).
-- Quét mã QR hiển thị trên màn hình terminal để trải nghiệm trực tiếp app trên điện thoại thật!
+Terminal sẽ hiện ra một **Mã QR**:
+- **Android:** Mở ứng dụng **Expo Go**, bấm *"Scan QR code"* và quét mã.
+- **iOS:** Mở ứng dụng **Camera** mặc định, quét mã và bấm mở trên Expo Go.
+
+---
+
+## 📂 Cấu Trúc Thư Mục `mobile/src`
+```
+src/
+├── api/             # Gọi API Spring Cloud Gateway (8080)
+│   ├── client.js    # Axios instance tự gắn Bearer Token
+│   └── index.js     # Auth, Property, Rental, Forum, Billing APIs
+├── context/         # AuthContext quản lý đăng nhập & Token
+├── navigation/      # React Navigation (Auth Stack & Bottom Tabs)
+├── screens/         # Màn hình ứng dụng
+│   ├── auth/        # Đăng nhập, Đăng ký [Phụ trách: Hảo]
+│   ├── rooms/       # Danh sách & Chi tiết phòng trọ [Phụ trách: Huy]
+│   ├── forum/       # Bài đăng tìm bạn ở ghép [Phụ trách: Hoàng]
+│   ├── billing/     # Quản lý hóa đơn & VietQR [Phụ trách: Hùng]
+│   └── profile/     # Hồ sơ cá nhân & Đăng xuất [Phụ trách: Hảo]
+├── components/      # UI components tái sử dụng (Button, Input, RoomCard)
+├── constants/       # Config IP, Theme màu sắc chuẩn
+└── utils/           # AsyncStorage helper
+```

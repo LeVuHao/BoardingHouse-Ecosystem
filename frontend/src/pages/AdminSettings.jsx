@@ -2,13 +2,24 @@ import React, { useState } from "react";
 import { Settings, Save, AlertTriangle, Info, Wrench, Percent, FileText } from "lucide-react";
 import toast from "react-hot-toast";
 
+const SETTINGS_KEY = "roomily_admin_settings";
+
+const DEFAULT_SETTINGS = {
+  MAX_FREE_POSTS_PER_MONTH: 3,
+  PLATFORM_FEE_PERCENTAGE: 5.0,
+  MAINTENANCE_MODE: false,
+  REQUIRE_IDENTITY_VERIFICATION: true,
+};
+
 const AdminSettings = () => {
   const [isSaving, setIsSaving] = useState(false);
-  const [settings, setSettings] = useState({
-    MAX_FREE_POSTS_PER_MONTH: 3,
-    PLATFORM_FEE_PERCENTAGE: 5.0,
-    MAINTENANCE_MODE: false,
-    REQUIRE_IDENTITY_VERIFICATION: true,
+  const [settings, setSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SETTINGS_KEY);
+      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
   });
 
   const handleChange = (e) => {
@@ -21,11 +32,16 @@ const AdminSettings = () => {
 
   const handleSave = () => {
     setIsSaving(true);
-    // Simulate API call
-    setTimeout(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      setTimeout(() => {
+        setIsSaving(false);
+        toast.success("Đã lưu cấu hình hệ thống thành công!");
+      }, 400);
+    } catch {
       setIsSaving(false);
-      toast.success("Đã lưu cấu hình hệ thống thành công!");
-    }, 1000);
+      toast.error("Không thể lưu cấu hình!");
+    }
   };
 
   return (

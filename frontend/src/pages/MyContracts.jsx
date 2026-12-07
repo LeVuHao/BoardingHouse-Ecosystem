@@ -5,7 +5,8 @@ import {
   MessageSquare, Star, CheckCircle2, Shield, Users, 
   ChevronLeft, ChevronRight, ExternalLink, Zap, Clock, 
   AlertCircle, Receipt, Edit3, Trash2, ShieldCheck, ArrowRight, Printer, Wrench,
-  QrCode, Copy, Check, RefreshCw, X, Sparkles, CalendarClock, PlusCircle
+  QrCode, Copy, Check, RefreshCw, X, Sparkles, CalendarClock, PlusCircle,
+  ZoomIn, Download, Upload, Send, Mail, MessageCircle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { contractApi, reviewApi, billingApi } from '../api/apiClient';
@@ -39,28 +40,81 @@ const MyContracts = ({ embedded = false }) => {
   const [qrModalData, setQrModalData] = useState(null);
   const [loadingQrId, setLoadingQrId] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
+  const [confirmNote, setConfirmNote] = useState('');
+  const [confirmProofImage, setConfirmProofImage] = useState('');
+  const [submittingConfirm, setSubmittingConfirm] = useState(false);
+  const [zoomQrSrc, setZoomQrSrc] = useState(null);
 
   const copyToClipboard = (text, field) => {
+    if (!text) return;
     navigator.clipboard.writeText(text);
     setCopiedField(field);
     toast.success(`Đã sao chép ${field}!`);
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  // Mở Modal Quét mã VietQR SePay cho hóa đơn
+  // Mở Modal Quét mã QR thanh toán cho hóa đơn
   const handleOpenPayModal = async (bill) => {
     try {
       setLoadingQrId(bill.id);
+      setConfirmNote(bill.tenantConfirmNote || '');
+      setConfirmProofImage(bill.tenantProofImageUrl || '');
       const res = await billingApi.getBillPaymentQr(bill.id);
-      const data = res.data?.data || res.data;
+      const data = res.data?.data || res.data || {};
       setQrModalData({
-        ...data,
+        billId: bill.id,
+        monthYear: data.monthYear || bill.monthYear,
+        amount: data.amount ?? bill.totalAmount,
+        paymentCode: data.paymentCode || `BILL${bill.id}`,
+        paymentMode: data.paymentMode || bill.paymentMode || (bill.qrImageUrl ? 'PERSONAL_QR' : 'SEPAY_AUTO'),
+        qrImageUrl: data.qrImageUrl || bill.qrImageUrl || '',
+        bankName: data.bankName || bill.bankName || '',
+        bankAccount: data.bankAccount || bill.bankAccount || '',
+        accountHolder: data.accountHolder || bill.bankOwner || '',
+        landlordZalo: data.landlordZalo || bill.landlordZalo || '',
+        landlordFacebook: data.landlordFacebook || bill.landlordFacebook || '',
+        landlordEmail: data.landlordEmail || bill.landlordEmail || '',
+        status: data.status || bill.status,
         originalBill: bill,
       });
     } catch (err) {
-      toast.error(err.message || 'Không thể lấy thông tin VietQR thanh toán');
+      toast.error(err.message || 'Không thể lấy thông tin QR thanh toán');
     } finally {
       setLoadingQrId(null);
+    }
+  };
+
+  const handleContractProofUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setConfirmProofImage(ev.target.result);
+      toast.success('Đã đính kèm ảnh chụp chuyển khoản!');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRequestBillConfirm = async () => {
+    if (!qrModalData) return;
+    if (qrModalData.paymentMode === 'PERSONAL_QR' && !confirmNote.trim() && !confirmProofImage) {
+      toast.error('Vui lòng đính kèm ảnh biên lai hoặc ghi chú giao dịch');
+      return;
+    }
+    setSubmittingConfirm(true);
+    try {
+      const res = await billingApi.requestBillConfirmation(qrModalData.billId, {
+        note: confirmNote.trim() || null,
+        proofImageUrl: confirmProofImage || null,
+      });
+      const updated = res.data;
+      setBills((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      setQrModalData((prev) => (prev ? { ...prev, status: updated.status || 'PENDING_CONFIRM', originalBill: updated } : null));
+      toast.success('Đã gửi yêu cầu xác nhận thanh toán tới chủ trọ!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Gửi yêu cầu xác nhận thất bại');
+    } finally {
+      setSubmittingConfirm(false);
     }
   };
 
@@ -76,8 +130,10 @@ const MyContracts = ({ embedded = false }) => {
 
           const current = latestBills.find((b) => b.id === qrModalData.billId);
           if (current && current.status === 'PAID') {
-            setQrModalData((prev) => (prev ? { ...prev, status: 'PAID' } : null));
+            setQrModalData((prev) => (prev ? { ...prev, status: 'PAID', originalBill: current } : null));
             toast.success('🎉 Thanh toán thành công! Hóa đơn đã được gạch nợ tự động.');
+          } else if (current && current.status !== qrModalData.status) {
+            setQrModalData((prev) => (prev ? { ...prev, status: current.status, originalBill: current } : null));
           }
         } catch {
           // Im lặng khi poll nền
@@ -1213,35 +1269,44 @@ const MyContracts = ({ embedded = false }) => {
 
                                 {/* Action buttons */}
                                 <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                  <button
-                                    onClick={() => handlePrintInvoice(bill, c)}
-                                    className="btn btn-outline"
-                                    style={{ padding: '6px 12px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}
-                                    title="In biên lai thu tiền khổ A4"
-                                  >
-                                    <Printer size={13} /> In biên lai A4
-                                  </button>
+                                  {isPaid && (
+                                    <button
+                                      onClick={() => handlePrintInvoice(bill, c)}
+                                      className="btn btn-outline"
+                                      style={{ padding: '6px 12px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}
+                                      title="In biên lai thu tiền khổ A4"
+                                    >
+                                      <Printer size={13} /> In biên lai A4
+                                    </button>
+                                  )}
 
                                   {!isPaid && (
                                     <>
-                                      {c.landlordPhone && (
+                                      {(bill.landlordZalo || c.landlordPhone) && (
                                         <a
-                                          href={`https://zalo.me/${c.landlordPhone.replace(/[^0-9]/g, '')}`}
+                                          href={`https://zalo.me/${(bill.landlordZalo || c.landlordPhone).replace(/[^0-9]/g, '')}`}
                                           target="_blank"
                                           rel="noopener noreferrer"
                                           className="btn btn-outline"
                                           style={{ padding: '6px 12px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#0284c7', borderColor: 'rgba(2, 132, 199, 0.3)', background: 'rgba(2, 132, 199, 0.08)', fontWeight: 700 }}
                                         >
-                                          💬 Báo tiền qua Zalo
+                                          💬 Zalo chủ trọ
                                         </a>
                                       )}
                                       <button
                                         onClick={() => handleOpenPayModal(bill)}
                                         disabled={loadingQrId === bill.id}
                                         className="btn btn-primary"
-                                        style={{ padding: '6px 14px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#fff' }}
+                                        style={{ padding: '6px 14px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, background: bill.status === 'PENDING_CONFIRM' ? 'linear-gradient(135deg, #0284c7, #2563eb)' : 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#fff' }}
                                       >
-                                        <QrCode size={14} /> {loadingQrId === bill.id ? 'Đang tạo QR...' : 'Quét VietQR SePay'}
+                                        <QrCode size={14} />{' '}
+                                        {loadingQrId === bill.id
+                                          ? 'Đang mở QR...'
+                                          : bill.status === 'PENDING_CONFIRM'
+                                            ? 'Chờ duyệt · Xem QR'
+                                            : bill.paymentMode === 'SEPAY_AUTO'
+                                              ? 'Quét VietQR SePay'
+                                              : 'Thanh toán & Gửi xác nhận'}
                                       </button>
                                     </>
                                   )}
@@ -1613,64 +1678,88 @@ const MyContracts = ({ embedded = false }) => {
                     background: 'var(--bg-primary)',
                     padding: '20px',
                     borderRadius: '16px',
-                    border: '1px solid var(--border)',
-                    marginBottom: '20px'
+                    border: '1px solid var(--border-color)',
+                    marginBottom: '16px'
                   }}>
-                    <div style={{
-                      background: '#fff',
-                      padding: '12px',
-                      borderRadius: '12px',
-                      boxShadow: '0 4px 14px rgba(0,0,0,0.08)',
-                      marginBottom: '12px'
-                    }}>
-                      <img
-                        src={qrModalData.qrImageUrl || '/qr_bidv_admin.png'}
-                        alt="VietQR Payment"
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = '/qr_bidv_admin.png';
-                        }}
-                        style={{ width: '230px', height: '230px', objectFit: 'contain', display: 'block' }}
-                      />
-                    </div>
-                    <div style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center' }}>
-                      Quét mã bằng app ngân hàng (BIDV, MB, Vietcombank,...) hoặc chuyển khoản theo thông tin:
+                    {qrModalData.qrImageUrl ? (
+                      <>
+                        <div
+                          className="qr-safe-white"
+                          onClick={() => setZoomQrSrc(qrModalData.qrImageUrl)}
+                          title="Bấm để phóng to mã QR"
+                          style={{
+                            padding: '14px',
+                            borderRadius: '14px',
+                            border: '2px solid #cbd5e1',
+                            boxShadow: '0 8px 24px rgba(0,0,0,0.16)',
+                            marginBottom: '12px',
+                            cursor: 'zoom-in'
+                          }}
+                        >
+                          <img
+                            src={qrModalData.qrImageUrl}
+                            alt="Mã QR thanh toán"
+                            style={{ width: '240px', height: '240px', objectFit: 'contain', display: 'block' }}
+                          />
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                          <button
+                            type="button"
+                            onClick={() => setZoomQrSrc(qrModalData.qrImageUrl)}
+                            className="btn btn-outline"
+                            style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                          >
+                            <ZoomIn size={14} /> Phóng to QR
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '10px', textAlign: 'center' }}>
+                        Chủ trọ chưa đính kèm ảnh QR — vui lòng chuyển khoản theo thông tin tài khoản bên dưới.
+                      </div>
+                    )}
+                    <div style={{ fontSize: '13px', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                      {qrModalData.paymentMode === 'SEPAY_AUTO'
+                        ? 'Quét mã VietQR để SePay tự động gạch nợ trong 5–15 giây:'
+                        : 'Quét mã QR hoặc chuyển khoản đúng thông tin chủ trọ bên dưới:'}
                     </div>
                   </div>
 
                   {/* Transfer Details with copy */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border)' }}>
-                      <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Ngân hàng thụ hưởng:</span>
-                      <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)' }}>{qrModalData.bankName || 'BIDV'}</strong>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Ngân hàng thụ hưởng:</span>
+                      <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)' }}>{qrModalData.bankName || 'Chưa cung cấp'}</strong>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border)' }}>
-                      <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Số tài khoản:</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Số tài khoản:</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <strong style={{ fontSize: '14px', color: '#2563eb' }}>{qrModalData.bankAccount || qrModalData.accountNumber || '8890014407'}</strong>
-                        <button
-                          onClick={() => copyToClipboard(qrModalData.bankAccount || qrModalData.accountNumber || '8890014407', 'Số tài khoản')}
-                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
-                          title="Sao chép"
-                        >
-                          {copiedField === 'Số tài khoản' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
-                        </button>
+                        <strong style={{ fontSize: '14px', color: '#60a5fa' }}>{qrModalData.bankAccount || 'Chưa cung cấp'}</strong>
+                        {qrModalData.bankAccount && (
+                          <button
+                            onClick={() => copyToClipboard(qrModalData.bankAccount, 'Số tài khoản')}
+                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center' }}
+                            title="Sao chép"
+                          >
+                            {copiedField === 'Số tài khoản' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border)' }}>
-                      <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Chủ tài khoản:</span>
-                      <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)' }}>{qrModalData.accountHolder || qrModalData.accountName || 'LE VU HAO'}</strong>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Chủ tài khoản:</span>
+                      <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)' }}>{qrModalData.accountHolder || 'Chưa cung cấp'}</strong>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border)' }}>
-                      <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Số tiền cần chuyển:</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Số tiền cần chuyển:</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <strong style={{ fontSize: '16px', color: '#16a34a', fontWeight: '900' }}>{formatVnd(qrModalData.amount)}</strong>
+                        <strong style={{ fontSize: '16px', color: '#10b981', fontWeight: '900' }}>{formatVnd(qrModalData.amount)}</strong>
                         <button
                           onClick={() => copyToClipboard(String(qrModalData.amount), 'Số tiền')}
-                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
+                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center' }}
                           title="Sao chép"
                         >
                           {copiedField === 'Số tiền' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
@@ -1678,15 +1767,15 @@ const MyContracts = ({ embedded = false }) => {
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'rgba(37, 99, 235, 0.08)', borderRadius: '10px', border: '1px solid rgba(37, 99, 235, 0.25)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'rgba(37, 99, 235, 0.12)', borderRadius: '10px', border: '1px solid rgba(59, 130, 246, 0.3)' }}>
                       <div>
-                        <span style={{ fontSize: '12px', color: '#2563eb', fontWeight: 700, display: 'block' }}>NỘI DUNG CHUYỂN KHOẢN (BẮT BUỘC):</span>
-                        <strong style={{ fontSize: '15px', color: '#1e40af', letterSpacing: '0.5px' }}>{qrModalData.paymentCode || qrModalData.transferContent || `BILL${qrModalData.billId}`}</strong>
+                        <span style={{ fontSize: '12px', color: '#60a5fa', fontWeight: 700, display: 'block' }}>NỘI DUNG CHUYỂN KHOẢN:</span>
+                        <strong style={{ fontSize: '15px', color: '#93c5fd', letterSpacing: '0.5px' }}>{qrModalData.paymentCode || `BILL${qrModalData.billId}`}</strong>
                       </div>
                       <button
-                        onClick={() => copyToClipboard(qrModalData.paymentCode || qrModalData.transferContent || `BILL${qrModalData.billId}`, 'Nội dung chuyển khoản')}
-                        className="btn btn-outline"
-                        style={{ padding: '6px 12px', fontSize: '12px', background: '#fff', borderColor: '#2563eb', color: '#2563eb', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}
+                        onClick={() => copyToClipboard(qrModalData.paymentCode || `BILL${qrModalData.billId}`, 'Nội dung chuyển khoản')}
+                        className="btn btn-primary"
+                        style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
                         {copiedField === 'Nội dung chuyển khoản' ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
                         {copiedField === 'Nội dung chuyển khoản' ? 'Đã chép' : 'Sao chép'}
@@ -1694,12 +1783,155 @@ const MyContracts = ({ embedded = false }) => {
                     </div>
                   </div>
 
-                  <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                  {/* Landlord contact pills */}
+                  {(qrModalData.landlordZalo || qrModalData.landlordFacebook || qrModalData.landlordEmail) && (
+                    <div style={{ marginTop: '14px', padding: '12px', borderRadius: '12px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                        Liên hệ trực tiếp chủ trọ:
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {qrModalData.landlordZalo && (
+                          <a
+                            href={`https://zalo.me/${qrModalData.landlordZalo.replace(/[^0-9]/g, '')}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-outline"
+                            style={{ padding: '5px 10px', fontSize: '12px', fontWeight: 700, color: '#38bdf8' }}
+                          >
+                            <MessageCircle size={13} /> Zalo: {qrModalData.landlordZalo}
+                          </a>
+                        )}
+                        {qrModalData.landlordFacebook && (
+                          <a
+                            href={qrModalData.landlordFacebook.startsWith('http') ? qrModalData.landlordFacebook : `https://facebook.com/${qrModalData.landlordFacebook}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-outline"
+                            style={{ padding: '5px 10px', fontSize: '12px', fontWeight: 700, color: '#60a5fa' }}
+                          >
+                            <ExternalLink size={13} /> Facebook
+                          </a>
+                        )}
+                        {qrModalData.landlordEmail && (
+                          <a
+                            href={`mailto:${qrModalData.landlordEmail}`}
+                            className="btn btn-outline"
+                            style={{ padding: '5px 10px', fontSize: '12px', fontWeight: 700, color: '#f87171' }}
+                          >
+                            <Mail size={13} /> {qrModalData.landlordEmail}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tenant send confirmation request */}
+                  <div style={{ marginTop: '14px', padding: '14px', borderRadius: '14px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      {qrModalData.status === 'PENDING_CONFIRM'
+                        ? '🔔 Đã gửi yêu cầu xác nhận — Chủ trọ đang kiểm tra'
+                        : 'Tôi đã chuyển khoản — Gửi yêu cầu xác nhận'}
+                    </div>
+                    <input
+                      type="text"
+                      value={confirmNote}
+                      onChange={(e) => setConfirmNote(e.target.value)}
+                      placeholder="Ghi chú giao dịch (tùy chọn)..."
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--bg-card)',
+                        color: 'var(--text-primary)',
+                        fontSize: '13px',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <label className="btn btn-outline" style={{ padding: '6px 10px', fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <Upload size={13} /> {confirmProofImage ? 'Đổi ảnh biên lai' : 'Đính kèm ảnh chuyển khoản'}
+                        <input type="file" accept="image/*" onChange={handleContractProofUpload} style={{ display: 'none' }} />
+                      </label>
+                      {confirmProofImage && (
+                        <button type="button" onClick={() => setZoomQrSrc(confirmProofImage)} className="btn btn-outline" style={{ padding: '6px 10px', fontSize: '12px' }}>
+                          Xem ảnh đã chọn
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRequestBillConfirm}
+                      disabled={submittingConfirm}
+                      className="btn btn-primary"
+                      style={{ width: '100%', padding: '10px', fontSize: '13px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                    >
+                      <Send size={14} /> {submittingConfirm ? 'Đang gửi...' : 'Gửi yêu cầu xác nhận tới chủ trọ'}
+                    </button>
+                  </div>
+
+                  <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
                     <RefreshCw size={13} className="animate-spin" />
-                    Đang tự động đối soát giao dịch chuyển khoản...
+                    Đang tự động kiểm tra trạng thái thanh toán...
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {zoomQrSrc && (
+          <div
+            onClick={() => setZoomQrSrc(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(2, 6, 23, 0.9)',
+              zIndex: 10000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '20px',
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="qr-safe-white"
+              style={{
+                padding: '20px',
+                borderRadius: '18px',
+                background: '#ffffff',
+                maxWidth: '90vw',
+                maxHeight: '85vh',
+                position: 'relative',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setZoomQrSrc(null)}
+                style={{
+                  position: 'absolute',
+                  top: '-14px',
+                  right: '-14px',
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '999px',
+                  border: 'none',
+                  background: '#ef4444',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={16} />
+              </button>
+              <img
+                src={zoomQrSrc}
+                alt="QR Zoom"
+                style={{ maxWidth: '78vw', maxHeight: '75vh', objectFit: 'contain', display: 'block' }}
+              />
             </div>
           </div>
         )}

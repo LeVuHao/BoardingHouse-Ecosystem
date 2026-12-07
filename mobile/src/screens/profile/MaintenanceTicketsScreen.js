@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   Modal,
   TextInput,
@@ -14,9 +13,10 @@ import {
   ScrollView,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import apiClient from '../../api/client';
-import { API_ENDPOINTS } from '../../constants/config';
+import { maintenanceApi, propertyApi } from '../../api';
 
 const CATEGORIES = [
   { key: 'ELECTRICAL', label: 'Điện', icon: 'flash', color: '#F59E0B', bg: '#FEF3C7' },
@@ -33,61 +33,12 @@ const URGENCIES = [
   { key: 'URGENT', label: 'Khẩn cấp', color: '#EF4444' },
 ];
 
-const MOCK_TICKETS = [
-  {
-    id: 1,
-    roomId: 1,
-    roomNumber: 'Phòng 204',
-    propertyTitle: 'Trọ cao cấp gác lửng SPKT',
-    category: 'ELECTRICAL',
-    categoryLabel: 'Điện',
-    title: 'Cháy bóng đèn tuýp led phòng khách',
-    description: 'Bóng đèn tuýp bị chập chờn 2 hôm nay và tối qua tắt hẳn, cần thay bóng mới.',
-    urgency: 'NORMAL',
-    urgencyLabel: 'Bình thường',
-    status: 'IN_PROGRESS',
-    statusLabel: 'Đang sửa chữa',
-    landlordNote: 'Đã hẹn thợ điện ghé lúc 17h30 chiều nay kiểm tra cho em nhé.',
-    createdAt: 'Hôm nay, 09:15',
-  },
-  {
-    id: 2,
-    roomId: 1,
-    roomNumber: 'Phòng 204',
-    propertyTitle: 'Trọ cao cấp gác lửng SPKT',
-    category: 'PLUMBING',
-    categoryLabel: 'Cấp thoát nước',
-    title: 'Vòi sen nhà tắm bị rò rỉ nước',
-    description: 'Khớp nối vòi sen bị nhỏ giọt liên tục gây lãng phí nước sạch.',
-    urgency: 'LOW',
-    urgencyLabel: 'Thấp',
-    status: 'RESOLVED',
-    statusLabel: 'Chủ trọ đã khắc phục',
-    landlordNote: 'Đã thay ron cao su mới vào trưa nay.',
-    createdAt: '3 ngày trước',
-  },
-  {
-    id: 3,
-    roomId: 2,
-    roomNumber: 'Phòng 102',
-    propertyTitle: 'Studio D2 Bình Thạnh',
-    category: 'APPLIANCE',
-    categoryLabel: 'Máy lạnh',
-    title: 'Máy lạnh Panasonic chảy nước',
-    description: 'Bật máy lạnh được 30 phút thì có nước rỉ nhỏ xuống sàn gỗ.',
-    urgency: 'HIGH',
-    urgencyLabel: 'Ưu tiên cao',
-    status: 'OPEN',
-    statusLabel: 'Chờ chủ trọ tiếp nhận',
-    landlordNote: null,
-    createdAt: '5 ngày trước',
-  },
-];
-
 export default function MaintenanceTicketsScreen({ navigation }) {
-  const [tickets, setTickets] = useState(MOCK_TICKETS);
+  const [tickets, setTickets] = useState([]);
+  const [contracts, setContracts] = useState([]);
+  const [selectedRoomId, setSelectedRoomId] = useState(null);
   const [filterStatus, setFilterStatus] = useState('ALL');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   // Modal tạo ticket
@@ -98,28 +49,39 @@ export default function MaintenanceTicketsScreen({ navigation }) {
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchTickets = async () => {
+  const fetchTickets = useCallback(async () => {
     try {
-      setLoading(true);
-      const res = await apiClient.get(API_ENDPOINTS.MY_MAINTENANCE_TICKETS);
-      const data = res.data?.data || res.data;
-      if (Array.isArray(data) && data.length > 0) {
-        setTickets(data);
-      } else {
-        setTickets(MOCK_TICKETS);
+      const [tRes, cRes] = await Promise.allSettled([
+        maintenanceApi.getMyTickets(),
+        propertyApi.getMyContracts(),
+      ]);
+      if (tRes.status === 'fulfilled') {
+        const data = tRes.value?.data || tRes.value || [];
+        setTickets(Array.isArray(data) ? data : []);
+      }
+      if (cRes.status === 'fulfilled') {
+        const cData = cRes.value?.data || cRes.value || [];
+        const activeList = Array.isArray(cData)
+          ? cData.filter((c) => !c.status || c.status === 'ACTIVE')
+          : [];
+        setContracts(activeList);
+        if (activeList.length > 0 && !selectedRoomId) {
+          setSelectedRoomId(activeList[0].roomId);
+        }
       }
     } catch (e) {
-      console.log('[Maintenance] Dùng Mock Tickets do chưa nối Backend:', e.message);
-      setTickets(MOCK_TICKETS);
+      console.log('[Maintenance] Lỗi tải phiếu báo hỏng:', e.message);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [selectedRoomId]);
 
-  useEffect(() => {
-    fetchTickets();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      fetchTickets();
+    }, [fetchTickets])
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -128,6 +90,14 @@ export default function MaintenanceTicketsScreen({ navigation }) {
 
   // Gửi tạo ticket mới
   const handleCreateTicket = async () => {
+    const targetRoomId = selectedRoomId || contracts[0]?.roomId;
+    if (!targetRoomId) {
+      Alert.alert(
+        'Chưa có phòng đang thuê',
+        'Bạn cần có hợp đồng thuê phòng đang hiệu lực để gửi phiếu báo hỏng đến chủ trọ.'
+      );
+      return;
+    }
     if (!title.trim()) {
       Alert.alert('Lỗi nhập liệu', 'Vui lòng nhập tiêu đề sự cố ngắn gọn');
       return;
@@ -140,50 +110,29 @@ export default function MaintenanceTicketsScreen({ navigation }) {
     setSubmitting(true);
     try {
       const payload = {
-        roomId: 1, // Mặc định phòng đang thuê của người dùng
+        roomId: targetRoomId,
         category: selectedCategory,
         urgency: selectedUrgency,
         title: title.trim(),
         description: description.trim(),
       };
 
-      const res = await apiClient.post(API_ENDPOINTS.MAINTENANCE_TICKETS, payload);
-      const newTicket = res.data?.data || {
-        id: Date.now(),
-        ...payload,
-        roomNumber: 'Phòng 204',
-        status: 'OPEN',
-        statusLabel: 'Chờ chủ trọ tiếp nhận',
-        createdAt: 'Vừa xong',
-      };
-
-      setTickets([newTicket, ...tickets]);
-      Alert.alert('Thành công 🎉', 'Đã gửi báo hỏng đến chủ trọ! Chủ trọ sẽ nhận được thông báo để xử lý.');
+      const res = await maintenanceApi.createTicket(payload);
+      const newTicket = res?.data || res;
+      if (newTicket) {
+        setTickets((prev) => [newTicket, ...prev]);
+      } else {
+        fetchTickets();
+      }
+      Alert.alert(
+        'Thành công 🎉',
+        'Đã gửi báo hỏng đến chủ trọ! Chủ trọ sẽ nhận được thông báo để xử lý.'
+      );
       setModalVisible(false);
       setTitle('');
       setDescription('');
     } catch (e) {
-      // Fallback khi offline
-      const mockNew = {
-        id: Date.now(),
-        roomId: 1,
-        roomNumber: 'Phòng 204',
-        category: selectedCategory,
-        categoryLabel: CATEGORIES.find((c) => c.key === selectedCategory)?.label || selectedCategory,
-        urgency: selectedUrgency,
-        urgencyLabel: URGENCIES.find((u) => u.key === selectedUrgency)?.label || selectedUrgency,
-        title: title.trim(),
-        description: description.trim(),
-        status: 'OPEN',
-        statusLabel: 'Chờ chủ trọ tiếp nhận',
-        landlordNote: null,
-        createdAt: 'Vừa xong',
-      };
-      setTickets([mockNew, ...tickets]);
-      Alert.alert('Thành công 🎉', 'Đã lưu yêu cầu báo hỏng (Mô phỏng offline)!');
-      setModalVisible(false);
-      setTitle('');
-      setDescription('');
+      Alert.alert('Không thể gửi báo hỏng', e?.message || 'Vui lòng thử lại sau.');
     } finally {
       setSubmitting(false);
     }
@@ -199,17 +148,17 @@ export default function MaintenanceTicketsScreen({ navigation }) {
         {
           text: 'Xác nhận',
           onPress: async () => {
-            setTickets((prev) =>
-              prev.map((t) =>
-                t.id === ticketId
-                  ? { ...t, status: 'CLOSED', statusLabel: 'Đã đóng hoàn tất' }
-                  : t
-              )
-            );
             try {
-              await apiClient.put(API_ENDPOINTS.MAINTENANCE_CONFIRM(ticketId));
+              await maintenanceApi.confirmResolved(ticketId);
+              setTickets((prev) =>
+                prev.map((t) =>
+                  t.id === ticketId
+                    ? { ...t, status: 'CLOSED', statusLabel: 'Đã đóng hoàn tất' }
+                    : t
+                )
+              );
             } catch (e) {
-              // offline silent
+              Alert.alert('Lỗi', e?.message || 'Không thể xác nhận lúc này.');
             }
           },
         },
@@ -241,7 +190,7 @@ export default function MaintenanceTicketsScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       {/* Header */}

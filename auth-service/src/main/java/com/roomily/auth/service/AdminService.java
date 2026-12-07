@@ -14,8 +14,15 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -28,28 +35,115 @@ public class AdminService {
     private final PropertyRentalClient propertyRentalClient;
 
     public Map<String, Object> getStats() {
-        Map<String, Object> stats = new HashMap<>();
+        Map<String, Object> stats = new LinkedHashMap<>();
 
         stats.put("totalUsers", userRepository.countByRole("USER"));
         stats.put("totalLandlords", userRepository.countByRole("LANDLORD"));
         stats.put("activeLandlords", userRepository.countByRoleAndStatus("LANDLORD", "ACTIVE"));
+        stats.put("totalAdmins", userRepository.countByRole("ADMIN"));
         stats.put("suspendedAccounts", userRepository.countByStatus("SUSPENDED"));
 
+        stats.put("pendingLandlordRequests", landlordRegistrationRequestRepository.countByStatus("PENDING"));
+        stats.put("approvedLandlordRequests", landlordRegistrationRequestRepository.countByStatus("APPROVED"));
+        stats.put("rejectedLandlordRequests", landlordRegistrationRequestRepository.countByStatus("REJECTED"));
+
+        Map<String, Long> propertyTenantsByMonth = new LinkedHashMap<>();
+        Map<String, Long> propertyPostsByMonth = new LinkedHashMap<>();
+
         try {
-            ApiResponse<Map<String, Long>> propertyRes = propertyRentalClient.getAdminPropertyCount();
-            if (propertyRes != null && propertyRes.getData() != null) {
-                stats.putAll(propertyRes.getData());
-            } else {
+            ApiResponse<Map<String, Object>> analyticsRes = propertyRentalClient.getAdminPropertyAnalytics();
+            if (analyticsRes != null && analyticsRes.getData() != null) {
+                Map<String, Object> data = analyticsRes.getData();
+                Object tenantsObj = data.get("tenantsByMonth");
+                if (tenantsObj instanceof Map<?, ?> tm) {
+                    tm.forEach((k, v) -> propertyTenantsByMonth.put(String.valueOf(k), toLong(v)));
+                }
+                Object postsObj = data.get("postsByMonth");
+                if (postsObj instanceof Map<?, ?> pm) {
+                    pm.forEach((k, v) -> propertyPostsByMonth.put(String.valueOf(k), toLong(v)));
+                }
+                data.forEach((k, v) -> {
+                    if (!"tenantsByMonth".equals(k) && !"postsByMonth".equals(k)) {
+                        stats.put(k, v);
+                    }
+                });
+            }
+        } catch (Exception ex) {
+            log.warn("Property-Rental Analytics unavailable, falling back to admin/count: {}", ex.getMessage());
+            try {
+                ApiResponse<Map<String, Long>> propertyRes = propertyRentalClient.getAdminPropertyCount();
+                if (propertyRes != null && propertyRes.getData() != null) {
+                    stats.putAll(propertyRes.getData());
+                }
+            } catch (Exception ignored) {
                 stats.put("totalProperties", 0L);
                 stats.put("totalRooms", 0L);
             }
-        } catch (Exception ex) {
-            log.warn("Property-Rental Service unavailable for admin stats: {}", ex.getMessage());
-            stats.put("totalProperties", 0L);
-            stats.put("totalRooms", 0L);
         }
 
+        // Tổng hợp chuỗi thời gian 6 tháng gần nhất (Nâng cấp chủ trọ, Người thuê trọ, Bài viết, Đăng ký USER)
+        DateTimeFormatter ymKeyFmt = DateTimeFormatter.ofPattern("yyyy-MM");
+        DateTimeFormatter ymLabelFmt = DateTimeFormatter.ofPattern("MM/yyyy");
+        YearMonth now = YearMonth.now();
+
+        Map<String, Long> newUsersByMonth = new LinkedHashMap<>();
+        Map<String, Set<String>> landlordEmailsByMonth = new LinkedHashMap<>();
+        List<String> keys = new ArrayList<>();
+        for (int i = 5; i >= 0; i--) {
+            String key = now.minusMonths(i).format(ymKeyFmt);
+            keys.add(key);
+            newUsersByMonth.put(key, 0L);
+            landlordEmailsByMonth.put(key, new HashSet<>());
+        }
+
+        List<User> allUsers = userRepository.findAll();
+        for (User u : allUsers) {
+            if (u.getCreatedAt() == null) continue;
+            String k = u.getCreatedAt().format(ymKeyFmt);
+            if ("USER".equalsIgnoreCase(u.getRole()) && newUsersByMonth.containsKey(k)) {
+                newUsersByMonth.put(k, newUsersByMonth.get(k) + 1);
+            }
+            if ("LANDLORD".equalsIgnoreCase(u.getRole()) && landlordEmailsByMonth.containsKey(k)) {
+                landlordEmailsByMonth.get(k).add(u.getEmail() != null ? u.getEmail().toLowerCase() : ("uid:" + u.getId()));
+            }
+        }
+
+        List<LandlordRegistrationRequest> approvedReqs = landlordRegistrationRequestRepository.findAll();
+        for (LandlordRegistrationRequest req : approvedReqs) {
+            if (!"APPROVED".equalsIgnoreCase(req.getStatus())) continue;
+            java.time.LocalDateTime ts = req.getUpdatedAt() != null ? req.getUpdatedAt() : req.getCreatedAt();
+            if (ts == null) continue;
+            String k = ts.format(ymKeyFmt);
+            if (landlordEmailsByMonth.containsKey(k)) {
+                landlordEmailsByMonth.get(k).add(req.getEmail() != null ? req.getEmail().toLowerCase() : ("req:" + req.getId()));
+            }
+        }
+
+        List<Map<String, Object>> monthlyGrowth = new ArrayList<>();
+        for (int i = 5; i >= 0; i--) {
+            YearMonth ym = now.minusMonths(i);
+            String key = ym.format(ymKeyFmt);
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("monthKey", key);
+            point.put("month", ym.format(ymLabelFmt));
+            point.put("newUsers", newUsersByMonth.getOrDefault(key, 0L));
+            point.put("landlordUpgrades", (long) landlordEmailsByMonth.getOrDefault(key, Set.of()).size());
+            point.put("newTenantsRenting", propertyTenantsByMonth.getOrDefault(key, 0L));
+            point.put("newPosts", propertyPostsByMonth.getOrDefault(key, 0L));
+            monthlyGrowth.add(point);
+        }
+
+        stats.put("monthlyGrowth", monthlyGrowth);
         return stats;
+    }
+
+    private long toLong(Object val) {
+        if (val instanceof Number n) return n.longValue();
+        try {
+            return val != null ? Long.parseLong(String.valueOf(val)) : 0L;
+        } catch (Exception e) {
+            return 0L;
+        }
     }
 
     public Page<UserResponse> listUsers(String role, String status, String keyword, Pageable pageable) {

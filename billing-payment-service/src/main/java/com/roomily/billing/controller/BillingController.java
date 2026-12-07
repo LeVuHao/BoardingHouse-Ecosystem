@@ -56,13 +56,27 @@ public class BillingController {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái hóa đơn thành công", res));
     }
 
-    // --- SEPAY VIETQR PAYMENT ---
+    /**
+     * Người thuê gửi yêu cầu xác nhận đã chuyển khoản cho Chủ trọ
+     */
+    @PostMapping("/bills/{billId}/request-confirmation")
+    public ResponseEntity<ApiResponse<BillResponse>> requestConfirmation(
+            @RequestHeader("X-User-Id") Long tenantId,
+            @PathVariable Long billId,
+            @RequestBody(required = false) Map<String, String> body) {
+        String note = body != null ? body.get("note") : null;
+        String proofImageUrl = body != null ? body.get("proofImageUrl") : null;
+        BillResponse res = billingService.requestPaymentConfirmation(tenantId, billId, note, proofImageUrl);
+        return ResponseEntity.ok(ApiResponse.success("Đã gửi yêu cầu xác nhận thanh toán tới chủ trọ!", res));
+    }
+
+    // --- SEPAY / PERSONAL VIETQR PAYMENT ---
     @GetMapping("/bills/{billId}/qr")
     public ResponseEntity<ApiResponse<BillPaymentQrResponse>> getBillPaymentQr(
             @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long billId) {
         BillPaymentQrResponse qr = billingService.createBillPaymentQR(userId, billId);
-        return ResponseEntity.ok(ApiResponse.success("Lấy thông tin VietQR SePay thành công", qr));
+        return ResponseEntity.ok(ApiResponse.success("Lấy thông tin QR thanh toán thành công", qr));
     }
 
     @PostMapping("/bills/{billId}/qr")
@@ -70,7 +84,7 @@ public class BillingController {
             @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long billId) {
         BillPaymentQrResponse qr = billingService.createBillPaymentQR(userId, billId);
-        return ResponseEntity.ok(ApiResponse.success("Lấy thông tin VietQR SePay thành công", qr));
+        return ResponseEntity.ok(ApiResponse.success("Lấy thông tin QR thanh toán thành công", qr));
     }
 
     @PostMapping("/payments/sepay-webhook")

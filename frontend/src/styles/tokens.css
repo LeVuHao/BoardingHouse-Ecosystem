@@ -1032,3 +1032,13 @@ img {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Giữ nền trắng tinh tuyệt đối cho vùng chứa mã QR kể cả trong Dark Mode */
+.qr-safe-white,
+[data-theme="dark"] .qr-safe-white,
+.dark .qr-safe-white {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 2px solid #e2e8f0 !important;
+}

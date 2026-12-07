@@ -30,12 +30,19 @@ public class BillResponse {
     private String otherDescription;
     private BigDecimal totalAmount;
     private String status;
+    private String paymentMode;
     private LocalDate issueDate;
     private LocalDate dueDate;
     private String bankName;
     private String bankAccount;
     private String bankOwner;
     private String qrImageUrl;
+    private String landlordZalo;
+    private String landlordFacebook;
+    private String landlordEmail;
+    private String tenantConfirmNote;
+    private String tenantProofImageUrl;
+    private LocalDateTime tenantRequestedConfirmAt;
     private String note;
     private LocalDateTime createdAt;
 
@@ -57,12 +64,19 @@ public class BillResponse {
                 .otherDescription(b.getOtherDescription())
                 .totalAmount(b.getTotalAmount())
                 .status(b.getStatus())
+                .paymentMode(b.getPaymentMode() != null ? b.getPaymentMode() : "PERSONAL_QR")
                 .issueDate(b.getIssueDate() != null ? b.getIssueDate() : (b.getCreatedAt() != null ? b.getCreatedAt().toLocalDate() : null))
                 .dueDate(b.getDueDate())
                 .bankName(b.getBankName())
                 .bankAccount(b.getBankAccount())
                 .bankOwner(b.getBankOwner())
                 .qrImageUrl(b.getQrImageUrl())
+                .landlordZalo(b.getLandlordZalo())
+                .landlordFacebook(b.getLandlordFacebook())
+                .landlordEmail(b.getLandlordEmail())
+                .tenantConfirmNote(b.getTenantConfirmNote())
+                .tenantProofImageUrl(b.getTenantProofImageUrl())
+                .tenantRequestedConfirmAt(b.getTenantRequestedConfirmAt())
                 .note(b.getNote())
                 .createdAt(b.getCreatedAt())
                 .build();

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { 
   MapPin, Clock, Plus, ChevronLeft, ChevronRight,
   MessageCircle, Eye, Users, Zap, FileText, X, Search, Filter, RotateCcw,
-  Phone, BarChart2, SlidersHorizontal, Sparkles, ShieldCheck, LayoutGrid, List, Maximize2
+  Phone, BarChart2, SlidersHorizontal, Sparkles, ShieldCheck, LayoutGrid, List, Maximize2, Flag
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
@@ -822,10 +822,9 @@ const Rooms = () => {
     }
   };
 
-  // Lọc và sắp xếp phòng
+  // Lọc và sắp xếp phòng (giữ lại phòng đã thuê ở cuối để xem đánh giá/trạng thái, ưu tiên phòng trống lên đầu)
   const filteredPosts = useMemo(() => {
-    // Quy tắc: Những phòng đã có người thuê mà không tìm ở ghép thì không hiển thị ngoài diễn đàn
-    let result = posts.filter((p) => !p.isRented || Boolean(p.roommateNeeded));
+    let result = [...posts];
 
     // Lọc theo từ khóa / khu vực (Bỏ qua nếu chọn "Tất cả khu vực")
     if (city.trim() && !isAllLocation(city)) {
@@ -865,6 +864,8 @@ const Rooms = () => {
       result = result.filter((p) => !p.isRented);
     } else if (statusFilter === "ROOMMATE") {
       result = result.filter((p) => Boolean(p.roommateNeeded));
+    } else if (statusFilter === "RENTED") {
+      result = result.filter((p) => Boolean(p.isRented));
     }
 
     // Lọc theo tiện ích
@@ -891,27 +892,39 @@ const Rooms = () => {
       result = result.filter((p) => !isUserPost(p, user));
     }
 
-    // Sắp xếp
-    if (sort === "price-asc") {
-      result.sort((a, b) => Number(a.price) - Number(b.price));
-    } else if (sort === "price-desc") {
-      result.sort((a, b) => Number(b.price) - Number(a.price));
-    } else if (sort === "area-desc") {
-      result.sort((a, b) => Number(b.roomArea || 0) - Number(a.roomArea || 0));
-    } else if (sort === "rating") {
-      result.sort((a, b) => Number(b.averageRating || b.rating || 0) - Number(a.averageRating || a.rating || 0));
-    } else if (sort === "recommended") {
-      result.sort((a, b) =>
-        (Number(b.viewCount || 0) + Number(b.commentCount || 0) * 2)
-        - (Number(a.viewCount || 0) + Number(a.commentCount || 0) * 2)
-      );
-    } else {
-      result.sort((a, b) => {
-        const dateDifference = new Date(b.createdAt) - new Date(a.createdAt);
-        if (sort !== "today") return dateDifference;
-        return dateDifference;
-      });
-    }
+    // Sắp xếp: luôn ưu tiên bài chưa có người thuê (0) -> ở ghép (1) -> đã thuê (2) lên đầu
+    const getAvailabilityRank = (p) => {
+      if (!p.isRented) return 0;
+      if (p.roommateNeeded) return 1;
+      return 2;
+    };
+
+    result.sort((a, b) => {
+      if (statusFilter !== "RENTED") {
+        const rankDiff = getAvailabilityRank(a) - getAvailabilityRank(b);
+        if (rankDiff !== 0) return rankDiff;
+      }
+
+      if (sort === "price-asc") {
+        return Number(a.price) - Number(b.price);
+      }
+      if (sort === "price-desc") {
+        return Number(b.price) - Number(a.price);
+      }
+      if (sort === "area-desc") {
+        return Number(b.roomArea || 0) - Number(a.roomArea || 0);
+      }
+      if (sort === "rating") {
+        return Number(b.averageRating || b.rating || 0) - Number(a.averageRating || a.rating || 0);
+      }
+      if (sort === "recommended") {
+        return (
+          (Number(b.viewCount || 0) + Number(b.commentCount || 0) * 2)
+          - (Number(a.viewCount || 0) + Number(a.commentCount || 0) * 2)
+        );
+      }
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
 
     return result;
   }, [posts, city, minPrice, maxPrice, minArea, maxArea, statusFilter, postTab, selectedAmenities, sort, user, roomTypeFilter]);
@@ -2049,6 +2062,32 @@ const Rooms = () => {
                           <BarChart2 size={13} />
                           {isInCompare(post.id) ? "Đang so sánh" : "So sánh"}
                         </button>
+
+                        {/* 7. Báo cáo vi phạm */}
+                        {(!user || !isUserPost(post, user)) && (
+                          <button
+                            type="button"
+                            onClick={() => setReportingItem(post)}
+                            style={{
+                              padding: "8px 10px",
+                              borderRadius: "8px",
+                              border: "1px solid rgba(239, 68, 68, 0.35)",
+                              background: "rgba(239, 68, 68, 0.08)",
+                              color: "#ef4444",
+                              cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "5px",
+                              fontSize: "12px",
+                              fontWeight: 600,
+                              transition: "all 0.2s",
+                            }}
+                            title="Báo cáo bài viết sai sự thật hoặc vi phạm"
+                          >
+                            <Flag size={13} />
+                            Báo cáo
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2927,7 +2966,7 @@ const Rooms = () => {
         <ReportModal
           isOpen={Boolean(reportingItem)}
           onClose={() => setReportingItem(null)}
-          targetType="ROOM"
+          targetType="FORUM_POST"
           targetId={reportingItem.id}
           targetTitle={reportingItem.title}
         />

@@ -227,6 +227,26 @@ services:
     networks:
       - boardinghouse_net
 
+  # ─────────────────────────────────────────────
+  # NGROK STATIC TUNNEL (Fixed HTTPS URL for SePay Webhook, Vercel & Mobile)
+  # ─────────────────────────────────────────────
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: boardinghouse_tunnel
+    restart: unless-stopped
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    command:
+      - "http"
+      - "--url=https://${NGROK_DOMAIN}"
+      - "api-gateway:8080"
+    ports:
+      - "4040:4040"
+    depends_on:
+      - api-gateway
+    networks:
+      - boardinghouse_net
+
 networks:
   boardinghouse_net:
     driver: bridge

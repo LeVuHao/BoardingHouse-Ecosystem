@@ -76,6 +76,8 @@ export const billingApi = {
   createBill: (data) => api.post("/bills", data),
   updateBillStatus: (billId, status) =>
     api.patch(`/bills/${billId}/status?status=${status}`),
+  requestBillConfirmation: (billId, data) =>
+    api.post(`/bills/${billId}/request-confirmation`, data || {}),
   getBillPaymentQr: (billId) => api.get(`/bills/${billId}/qr`),
 };
 
