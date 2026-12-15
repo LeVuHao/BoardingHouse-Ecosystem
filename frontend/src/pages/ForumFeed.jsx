@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { forumApi, unwrapApiData } from "../api/apiClient";
-import { MessageCircle, Clock, MapPin, Users, Heart, Share2, Sparkles, Plus, Flag } from "lucide-react";
+import { MessageCircle, Clock, MapPin, Users, Share2, Sparkles, Flag } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";

@@ -19,7 +19,7 @@ services:
       - ./database/db_property_rental.sql:/docker-entrypoint-initdb.d/02_db_property_rental.sql
       - ./database/db_billing_payment.sql:/docker-entrypoint-initdb.d/03_db_billing_payment.sql
       - ./database/db_notification.sql:/docker-entrypoint-initdb.d/04_db_notification.sql
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-time-zone=+07:00
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-time-zone=+07:00 --innodb-buffer-pool-size=192M --performance-schema=OFF
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123"]
       interval: 10s
@@ -76,6 +76,9 @@ services:
     restart: unless-stopped
     ports:
       - "8761:8761"
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: "-Xms48m -Xmx224m -XX:+UseG1GC -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=30"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health || exit 1"]
       interval: 20s
@@ -95,6 +98,7 @@ services:
       - "8081:8081"
     environment:
       TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx320m -XX:+UseG1GC -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=30"
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/db_auth?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root123
@@ -120,6 +124,7 @@ services:
       - "8082:8082"
     environment:
       TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx384m -XX:+UseG1GC -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=30"
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/db_property_rental?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root123
@@ -148,6 +153,7 @@ services:
       - "8083:8083"
     environment:
       TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx288m -XX:+UseG1GC -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=30"
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/db_billing_payment?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root123
@@ -173,6 +179,7 @@ services:
       - "8084:8084"
     environment:
       TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: "-Xms48m -Xmx224m -XX:+UseG1GC -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=30"
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/db_notification?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root123
@@ -198,6 +205,7 @@ services:
       - "8080:8080"
     environment:
       TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: "-Xms48m -Xmx224m -XX:+UseG1GC -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=30"
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
     depends_on:
       eureka-server:

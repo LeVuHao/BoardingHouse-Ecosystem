@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { rentalApi, contractApi } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
-import { UserPlus, Plus, Eye, Check, Search, Filter, Home, Sparkles, X, Clock } from 'lucide-react';
+import { UserPlus, Plus, Eye, Check, Search, Home, Sparkles, X, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const money = (n) => (Number(n) || 0).toLocaleString('vi-VN') + ' đ';

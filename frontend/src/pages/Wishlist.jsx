@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { getWishlist, toggleWishlist } from "../utils/wishlist";
-import { Heart, MapPin, Maximize2, Users, Eye, Trash2 } from "lucide-react";
+import { Heart, MapPin, Maximize2, Eye, Trash2 } from "lucide-react";
 
 const Wishlist = () => {
   const [savedRooms, setSavedRooms] = useState([]);

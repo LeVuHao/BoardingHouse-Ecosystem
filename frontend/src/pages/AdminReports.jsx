@@ -15,12 +15,8 @@ import {
   X, 
   Flag, 
   Clock, 
-  User, 
-  Home, 
-  MessageSquare, 
   ExternalLink, 
   Loader2, 
-  AlertCircle,
   FileText,
   Filter
 } from 'lucide-react';
