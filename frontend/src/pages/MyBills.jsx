@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { billingApi } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { formatMoney, numberToWordsVN } from '../utils/billingUtils';
+import { escapeHtml } from '../utils/htmlEscape';
 import toast from 'react-hot-toast';
 import {
   Receipt,
@@ -429,14 +430,14 @@ export default function MyBills() {
           <div class="badge-paid">✓ ĐÃ THANH TOÁN</div>
         </div>
         <div class="title">BIÊN LAI THU TIỀN PHÒNG TRỌ</div>
-        <div class="sub">Mã hóa đơn: #HDN-${bill.id} · Kỳ thanh toán: Tháng ${bill.monthYear}</div>
+        <div class="sub">Mã hóa đơn: #HDN-${escapeHtml(bill.id)} · Kỳ thanh toán: Tháng ${escapeHtml(bill.monthYear)}</div>
         <div class="meta-grid">
-          <div><strong>Người thuê:</strong> ${user?.fullName || user?.username || `Người thuê #${bill.tenantId}`}</div>
-          <div><strong>Phòng / Hợp đồng:</strong> Phòng #${bill.roomId} · HĐ #${bill.contractId}</div>
-          <div><strong>Ngày phát hành:</strong> ${formatDateVN(bill.issueDate)}</div>
-          <div><strong>Hạn thanh toán:</strong> ${formatDateVN(bill.dueDate)}</div>
+          <div><strong>Người thuê:</strong> ${escapeHtml(user?.fullName || user?.username || `Người thuê #${bill.tenantId}`)}</div>
+          <div><strong>Phòng / Hợp đồng:</strong> Phòng #${escapeHtml(bill.roomId)} · HĐ #${escapeHtml(bill.contractId)}</div>
+          <div><strong>Ngày phát hành:</strong> ${escapeHtml(formatDateVN(bill.issueDate))}</div>
+          <div><strong>Hạn thanh toán:</strong> ${escapeHtml(formatDateVN(bill.dueDate))}</div>
           <div><strong>Kênh thanh toán:</strong> ${bill.paymentMode === 'SEPAY_AUTO' ? 'VietQR SePay Tự động' : 'Chuyển khoản QR Chủ trọ'}</div>
-          <div><strong>Tài khoản thụ hưởng:</strong> ${bill.bankName ? `${bill.bankName} - ${bill.bankAccount || ''}` : 'Theo QR chủ trọ'}</div>
+          <div><strong>Tài khoản thụ hưởng:</strong> ${bill.bankName ? `${escapeHtml(bill.bankName)} - ${escapeHtml(bill.bankAccount || '')}` : 'Theo QR chủ trọ'}</div>
         </div>
         <table>
           <thead>
@@ -452,19 +453,19 @@ export default function MyBills() {
                 (item, idx) => `
               <tr>
                 <td>${idx + 1}</td>
-                <td>${item.label}</td>
-                <td class="right">${formatMoney(item.amount)}</td>
+                <td>${escapeHtml(item.label)}</td>
+                <td class="right">${escapeHtml(formatMoney(item.amount))}</td>
               </tr>`
               )
               .join('')}
             <tr class="total-row">
               <td colspan="2">TỔNG CỘNG ĐÃ THANH TOÁN</td>
-              <td class="right">${formatMoney(bill.totalAmount)}</td>
+              <td class="right">${escapeHtml(formatMoney(bill.totalAmount))}</td>
             </tr>
           </tbody>
         </table>
-        <div class="words"><strong>Bằng chữ:</strong> ${totalWords}</div>
-        ${bill.note ? `<div style="font-size:13px;color:#334155;"><strong>Ghi chú:</strong> ${bill.note}</div>` : ''}
+        <div class="words"><strong>Bằng chữ:</strong> ${escapeHtml(totalWords)}</div>
+        ${bill.note ? `<div style="font-size:13px;color:#334155;"><strong>Ghi chú:</strong> ${escapeHtml(bill.note)}</div>` : ''}
         <div class="sign-grid">
           <div><strong>Người nộp tiền</strong><br/><span style="color:#64748b;font-size:12px;">(Đã thanh toán điện tử)</span></div>
           <div><strong>Đại diện Chủ trọ / Hệ thống</strong><br/><span style="color:#047857;font-size:12px;">Đã xác nhận thu đủ</span></div>

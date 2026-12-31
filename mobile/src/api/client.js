@@ -43,12 +43,21 @@ client.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+let unauthorizedHandler = null;
+
+export const setUnauthorizedHandler = (handler) => {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null;
+};
+
 // Chuẩn hóa phản hồi từ API Gateway
 client.interceptors.response.use(
   (response) => response.data,
   async (error) => {
     if (error.response && error.response.status === 401) {
       await storage.clearAll();
+      if (unauthorizedHandler) {
+        unauthorizedHandler();
+      }
     }
     const message =
       error.response?.data?.message ||

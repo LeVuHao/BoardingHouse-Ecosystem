@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { billingApi, contractApi } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { formatMoney, numberToWordsVN } from '../utils/billingUtils';
+import { escapeHtml } from '../utils/htmlEscape';
 import LandlordCreateBill from './LandlordCreateBill';
 import toast from 'react-hot-toast';
 import {
@@ -108,11 +109,11 @@ const LandlordBills = ({ embedded = false }) => {
     }
 
     const contract = contracts.find(c => String(c.id) === String(bill.contractId));
-    const tenantName = contract?.tenantName || `Khách thuê ID #${bill.tenantId}`;
-    const tenantPhone = contract?.tenantPhone || 'Theo hợp đồng';
-    const landlordName = user?.fullName || bill.bankOwner || 'Chủ nhà trọ Roomily';
-    const roomTitle = contract?.roomNumber ? `Phòng ${contract.roomNumber}` : `Phòng #${bill.roomId}`;
-    const propertyTitle = contract?.propertyTitle || 'Hệ thống Quản lý Nhà trọ Roomily';
+    const tenantName = escapeHtml(contract?.tenantName || `Khách thuê ID #${bill.tenantId}`);
+    const tenantPhone = escapeHtml(contract?.tenantPhone || 'Theo hợp đồng');
+    const landlordName = escapeHtml(user?.fullName || bill.bankOwner || 'Chủ nhà trọ Roomily');
+    const roomTitle = escapeHtml(contract?.roomNumber ? `Phòng ${contract.roomNumber}` : `Phòng #${bill.roomId}`);
+    const propertyTitle = escapeHtml(contract?.propertyTitle || 'Hệ thống Quản lý Nhà trọ Roomily');
 
     const printDate = new Date().toLocaleDateString('vi-VN');
     const issueDateStr = bill.issueDate ? new Date(bill.issueDate).toLocaleDateString('vi-VN') : (bill.createdAt ? new Date(bill.createdAt).toLocaleDateString('vi-VN') : printDate);
@@ -193,7 +194,7 @@ const LandlordBills = ({ embedded = false }) => {
             <tr><td style="text-align: center;">3</td><td><strong>Tiền nước sinh hoạt</strong></td><td>Khối nước / Định mức</td><td class="text-right">${Number(bill.waterAmount) > 0 ? formatMoney(bill.waterAmount) : '0 đ'}</td></tr>
             <tr><td style="text-align: center;">4</td><td><strong>Tiền rác & vệ sinh</strong></td><td>${Number(bill.garbageAmount) > 0 ? 'Phí thu gom' : 'Miễn phí'}</td><td class="text-right">${Number(bill.garbageAmount) > 0 ? formatMoney(bill.garbageAmount) : '0 đ (Miễn phí)'}</td></tr>
             <tr><td style="text-align: center;">5</td><td><strong>Mạng Wifi Internet</strong></td><td>${Number(bill.wifiAmount) > 0 ? 'Phí đường truyền' : 'Bao trọn gói'}</td><td class="text-right">${Number(bill.wifiAmount) > 0 ? formatMoney(bill.wifiAmount) : '0 đ (Miễn phí)'}</td></tr>
-            ${Number(bill.otherAmount) > 0 ? `<tr><td style="text-align: center;">6</td><td><strong>Phụ phí: ${bill.otherDescription || 'Phát sinh'}</strong></td><td>Dịch vụ bổ sung</td><td class="text-right">${formatMoney(bill.otherAmount)}</td></tr>` : ''}
+            ${Number(bill.otherAmount) > 0 ? `<tr><td style="text-align: center;">6</td><td><strong>Phụ phí: ${escapeHtml(bill.otherDescription || 'Phát sinh')}</strong></td><td>Dịch vụ bổ sung</td><td class="text-right">${formatMoney(bill.otherAmount)}</td></tr>` : ''}
             <tr class="total-row"><td colspan="3" style="text-align: right; padding-right: 15px;">TỔNG CỘNG THANH TOÁN:</td><td class="text-right">${formatMoney(bill.totalAmount)}</td></tr>
           </tbody>
         </table>

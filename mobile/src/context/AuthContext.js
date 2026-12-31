@@ -1,7 +1,7 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import storage from '../utils/storage';
 import { authApi } from '../api';
-import { initApiUrlFromStorage } from '../api/client';
+import { initApiUrlFromStorage, setUnauthorizedHandler } from '../api/client';
 
 const AuthContext = createContext({});
 
@@ -27,6 +27,11 @@ export const AuthProvider = ({ children }) => {
       }
     };
     loadSession();
+    setUnauthorizedHandler(() => {
+      setToken(null);
+      setUser(null);
+    });
+    return () => setUnauthorizedHandler(null);
   }, []);
 
   const login = async (credentials) => {

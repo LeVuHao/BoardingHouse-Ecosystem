@@ -11,6 +11,7 @@ import {
 import toast from 'react-hot-toast';
 import { contractApi, reviewApi, billingApi } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
+import { escapeHtml } from '../utils/htmlEscape';
 
 const formatVnd = (value) => `${Number(value || 0).toLocaleString('vi-VN')}đ`;
 
@@ -157,9 +158,9 @@ const MyContracts = ({ embedded = false }) => {
     const tenantName = user?.fullName || 'Khách thuê trọ (ID #' + (bill.tenantId || '') + ')';
     const tenantPhone = user?.phoneNumber || 'Đã liên kết tài khoản';
     const landlordName = contract?.landlordName || 'Chủ nhà trọ Roomily';
-    const landlordPhone = contract?.landlordPhone || '1900 8890';
-    const roomInfo = contract?.roomNumber ? `Phòng ${contract.roomNumber}` : `Phòng #${bill.roomId || 'N/A'}`;
-    const propertyTitle = contract?.propertyTitle || 'Hệ sinh thái Quản lý Nhà trọ Roomily';
+    const landlordPhone = escapeHtml(contract?.landlordPhone || '1900 8890');
+    const roomInfo = escapeHtml(contract?.roomNumber ? `Phòng ${contract.roomNumber}` : `Phòng #${bill.roomId || 'N/A'}`);
+    const propertyTitle = escapeHtml(contract?.propertyTitle || 'Hệ thống Quản lý Nhà trọ Roomily');
     const printDate = new Date().toLocaleDateString('vi-VN');
     const createdDate = bill.createdAt ? new Date(bill.createdAt).toLocaleDateString('vi-VN') : printDate;
     const dueDate = bill.dueDate ? new Date(bill.dueDate).toLocaleDateString('vi-VN') : 'Theo thỏa thuận';
@@ -205,7 +206,7 @@ const MyContracts = ({ embedded = false }) => {
             <div class="brand-sub">${propertyTitle}</div>
           </div>
           <div style="text-align: right; font-size: 10pt; color: #475569;">
-            <div>Chủ trọ: ${landlordName} (${landlordPhone})</div>
+            <div>Chủ trọ: ${escapeHtml(landlordName)} (${landlordPhone})</div>
             <div>Hotline đối soát: 1900 8890</div>
           </div>
         </div>
@@ -217,8 +218,8 @@ const MyContracts = ({ embedded = false }) => {
 
         <div class="meta-info">
           <div>
-            <div><strong>Khách thuê:</strong> ${tenantName}</div>
-            <div><strong>Điện thoại:</strong> ${tenantPhone}</div>
+            <div><strong>Khách thuê:</strong> ${escapeHtml(tenantName)}</div>
+            <div><strong>Điện thoại:</strong> ${escapeHtml(tenantPhone)}</div>
             <div><strong>Vị trí:</strong> ${roomInfo} (Hợp đồng: #${bill.contractId || contract?.id || 'N/A'})</div>
           </div>
           <div>
@@ -276,7 +277,7 @@ const MyContracts = ({ embedded = false }) => {
             ${Number(bill.otherAmount) > 0 ? `
             <tr>
               <td style="text-align: center;">6</td>
-              <td><strong>Phụ phí: ${bill.otherDescription || 'Dịch vụ phát sinh'}</strong></td>
+              <td><strong>Phụ phí: ${escapeHtml(bill.otherDescription || 'Dịch vụ phát sinh')}</strong></td>
               <td>Phụ phí khác</td>
               <td class="text-right"><strong>${formatVnd(bill.otherAmount)}</strong></td>
             </tr>
@@ -299,7 +300,7 @@ const MyContracts = ({ embedded = false }) => {
             <div class="sig-space">
               ${isPaid ? '<span class="watermark-badge">✓ XÁC NHẬN NỘP TIỀN</span>' : ''}
             </div>
-            <strong>${tenantName}</strong>
+            <strong>${escapeHtml(tenantName)}</strong>
           </div>
           <div class="sig-box">
             <strong>ĐẠI DIỆN CHỦ TRỌ / QUẢN LÝ</strong><br/>
@@ -307,7 +308,7 @@ const MyContracts = ({ embedded = false }) => {
             <div class="sig-space">
               <span class="watermark-badge" style="border-color: #2563eb; color: #2563eb;">✓ ROOMILY SYSTEM VERIFIED</span>
             </div>
-            <strong>${landlordName}</strong>
+            <strong>${escapeHtml(landlordName)}</strong>
           </div>
         </div>
 
@@ -386,33 +387,33 @@ const MyContracts = ({ embedded = false }) => {
 
         <div class="section-title">BÊN CHO THUÊ (BÊN A):</div>
         <p>
-          - Họ và tên: <strong>${user?.role === 'LANDLORD' ? (user?.fullName || contract.landlordName || 'Chủ nhà trọ') : (contract.landlordName || 'Chủ nhà trọ')}</strong><br/>
-          - Số điện thoại liên hệ: ${user?.role === 'LANDLORD' ? (user?.phoneNumber || contract.landlordPhone || 'Chính chủ') : (contract.landlordPhone || 'Chính chủ')}<br/>
+          - Họ và tên: <strong>${escapeHtml(user?.role === 'LANDLORD' ? (user?.fullName || contract.landlordName || 'Chủ nhà trọ') : (contract.landlordName || 'Chủ nhà trọ'))}</strong><br/>
+          - Số điện thoại liên hệ: ${escapeHtml(user?.role === 'LANDLORD' ? (user?.phoneNumber || contract.landlordPhone || 'Chính chủ') : (contract.landlordPhone || 'Chính chủ'))}<br/>
           - Đại diện quản lý khu trọ Roomily Ecosystem
         </p>
 
         <div class="section-title">BÊN THUÊ PHÒNG (BÊN B):</div>
         <p>
-          - Họ và tên: <strong>${user?.role === 'LANDLORD' ? (contract.tenantName || 'Khách thuê phòng (ID #' + contract.tenantId + ')') : (user?.fullName || contract.tenantName || 'Khách thuê trọ')}</strong><br/>
-          - Số điện thoại / Định danh: ${user?.role === 'LANDLORD' ? (contract.tenantPhone || 'Đã xác thực tài khoản') : (user?.phoneNumber || 'Đã xác thực tài khoản')}<br/>
-          - Email: ${user?.role === 'LANDLORD' ? (contract.tenantEmail || 'Đã liên kết tài khoản') : (user?.email || 'N/A')}
+          - Họ và tên: <strong>${escapeHtml(user?.role === 'LANDLORD' ? (contract.tenantName || 'Khách thuê phòng (ID #' + contract.tenantId + ')') : (user?.fullName || contract.tenantName || 'Khách thuê trọ'))}</strong><br/>
+          - Số điện thoại / Định danh: ${escapeHtml(user?.role === 'LANDLORD' ? (contract.tenantPhone || 'Đã xác thực tài khoản') : (user?.phoneNumber || 'Đã xác thực tài khoản'))}<br/>
+          - Email: ${escapeHtml(user?.role === 'LANDLORD' ? (contract.tenantEmail || 'Đã liên kết tài khoản') : (user?.email || 'N/A'))}
         </p>
 
         <p>Sau khi bàn bạc và thống nhất, hai bên nhất trí ký kết hợp đồng thuê phòng trọ với các điều khoản như sau:</p>
 
         <div class="section-title">ĐIỀU 1: ĐỐI TƯỢNG HỢP ĐỒNG & HIỆN TRẠNG</div>
         <p>
-          1.1. Bên A đồng ý cho Bên B thuê phòng số: <strong>${contract.roomNumber || contract.roomId}</strong><br/>
-          1.2. Địa chỉ khu trọ: <strong>${contract.address || 'Hệ thống nhà trọ Roomily'}</strong><br/>
-          1.3. Diện tích sử dụng: <strong>${contract.roomArea || 25} m²</strong>. Mục đích: Dùng để ở và sinh hoạt hợp pháp.
+          1.1. Bên A đồng ý cho Bên B thuê phòng số: <strong>${escapeHtml(contract.roomNumber || contract.roomId)}</strong><br/>
+          1.2. Địa chỉ khu trọ: <strong>${escapeHtml(contract.address || 'Hệ thống nhà trọ Roomily')}</strong><br/>
+          1.3. Diện tích sử dụng: <strong>${escapeHtml(contract.roomArea || 25)} m²</strong>. Mục đích: Dùng để ở và sinh hoạt hợp pháp.
         </p>
 
         <div class="section-title">ĐIỀU 2: GIÁ THUÊ, TIỀN CỌC & THANH TOÁN</div>
         <p>
           2.1. Giá thuê phòng cố định: <strong>${formatVnd(contract.rentalPrice)} / tháng</strong> (Bằng chữ: ${Number(contract.rentalPrice || 0).toLocaleString('vi-VN')} VNĐ).<br/>
           2.2. Tiền đặt cọc bảo đảm: <strong>${formatVnd(contract.depositAmount || contract.rentalPrice)}</strong>.<br/>
-          2.3. Thời hạn thuê: Từ ngày <strong>${startDateStr}</strong> đến ngày <strong>${endDateStr}</strong>.<br/>
-          2.4. Tiền điện, tiền nước và phí dịch vụ phát sinh được chốt chỉ số và thanh toán hàng tháng qua cổng thanh toán VNPay / Chuyển khoản.
+          2.3. Thời hạn thuê: Từ ngày <strong>${escapeHtml(startDateStr)}</strong> đến ngày <strong>${escapeHtml(endDateStr)}</strong>.<br/>
+          2.4. Tiền điện, tiền nước và phí dịch vụ phát sinh được chốt chỉ số và thanh toán hàng tháng qua VietQR SePay / Chuyển khoản.
         </p>
 
         <div class="section-title">ĐIỀU 3: QUYỀN VÀ TRÁCH NHIỆM HAI BÊN</div>
@@ -429,7 +430,7 @@ const MyContracts = ({ embedded = false }) => {
             <div class="sig-space">
               <span class="badge-verified">✓ ĐÃ KÝ ĐIỆN TỬ</span>
             </div>
-            <strong>${user?.role === 'LANDLORD' ? (contract.tenantName || 'Khách thuê phòng') : (user?.fullName || contract.tenantName || 'Bên thuê')}</strong>
+            <strong>${escapeHtml(user?.role === 'LANDLORD' ? (contract.tenantName || 'Khách thuê phòng') : (user?.fullName || contract.tenantName || 'Bên thuê'))}</strong>
           </div>
           <div class="sig-box">
             <strong>ĐẠI DIỆN BÊN A (BÊN CHO THUÊ)</strong><br/>
@@ -437,7 +438,7 @@ const MyContracts = ({ embedded = false }) => {
             <div class="sig-space">
               <span class="badge-verified">✓ ĐÃ XÁC THỰC ROOMILY</span>
             </div>
-            <strong>${user?.role === 'LANDLORD' ? (user?.fullName || contract.landlordName || 'Chủ nhà trọ') : (contract.landlordName || 'Chủ nhà trọ')}</strong>
+            <strong>${escapeHtml(user?.role === 'LANDLORD' ? (user?.fullName || contract.landlordName || 'Chủ nhà trọ') : (contract.landlordName || 'Chủ nhà trọ'))}</strong>
           </div>
         </div>
 
@@ -744,7 +745,7 @@ const MyContracts = ({ embedded = false }) => {
                     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                       {user?.role !== 'LANDLORD' && c.status !== 'TERMINATED' && (
                         <Link
-                          to={`/maintenance-tickets?roomId=${c.roomId}`}
+                          to={`/maintenance?roomId=${c.roomId}`}
                           className="btn btn-outline"
                           style={{ padding: '6px 14px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#f59e0b', borderColor: 'rgba(245, 158, 11, 0.3)', background: 'rgba(245, 158, 11, 0.1)', fontWeight: 700 }}
                           title="Gửi báo hỏng cho phòng này"
