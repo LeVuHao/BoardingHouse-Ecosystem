@@ -1,14 +1,20 @@
 name: Roomily Local
 values:
   - key: base_gateway
-    value: ''
+    value: 'http://localhost:8080'
   - key: base-auth-direct
-    value: ''
+    value: 'http://localhost:8081'
+  - key: base_noti_direct
+    value: 'http://localhost:8084'
   - key: jwt_admin
+    value: ''
     secret: true
   - key: jwt_user
+    value: ''
     secret: true
   - key: jwt_landlord
     value: ''
-  - key: base_noti_direct
+    secret: true
+  - key: sepay_api_key
+    value: ''
     secret: true

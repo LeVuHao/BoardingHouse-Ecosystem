@@ -1,5 +1,5 @@
 $kind: http-request
-name: New Request
-url: ""
+name: "TC-REST-02 Unauthorized Guard Check (401)"
+url: "{{base_gateway}}/api/v1/bills/my-bills"
 method: GET
-order: 4489591237571280
+order: 1789225973479

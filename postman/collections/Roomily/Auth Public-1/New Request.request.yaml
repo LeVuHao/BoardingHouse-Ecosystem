@@ -1,4 +1,15 @@
 $kind: http-request
-url: ""
-method: GET
+name: "TC-REST-01 Login (Admin/User)"
+url: "{{base_gateway}}/api/v1/auth/login"
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "admin@phongtro.vn",
+      "password": "Admin@123"
+    }
 order: 1789225973475
