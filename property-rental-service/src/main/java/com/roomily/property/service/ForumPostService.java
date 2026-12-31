@@ -203,7 +203,9 @@ public class ForumPostService {
     }
 
     /**
-     * Cập nhật nhu cầu tìm người ở ghép (Cho phép Chủ trọ HOẶC Người đang thuê phòng đó)
+     * Cập nhật nhu cầu tìm người ở ghép trên bài đăng diễn đàn.
+     * Giao diện Web hiển thị nút cấu hình cho chủ trọ sở hữu bài đăng;
+     * tầng API kiểm tra quyền thuộc chủ trọ hoặc cư dân đang ở hợp lệ (isStaying / hợp đồng ACTIVE).
      */
     @Transactional
     public ForumPostResponse updateRoommateStatus(Long postId, Long userId, Boolean roommateNeeded, Integer roommateCount, String roommateNote) {

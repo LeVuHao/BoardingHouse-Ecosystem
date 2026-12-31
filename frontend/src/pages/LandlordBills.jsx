@@ -2,11 +2,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { billingApi, contractApi } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { formatMoney, numberToWordsVN } from '../utils/billingUtils';
+import { escapeHtml } from '../utils/htmlEscape';
 import LandlordCreateBill from './LandlordCreateBill';
 import toast from 'react-hot-toast';
 import {
   Receipt, CheckCircle, AlertCircle, QrCode, Printer, Search,
-  RefreshCw, X, BellRing, ZoomIn, RotateCcw, Image as ImageIcon
+  RefreshCw, X, BellRing, ZoomIn, RotateCcw, Image as ImageIcon, Pencil
 } from 'lucide-react';
 
 const LandlordBills = ({ embedded = false }) => {
@@ -20,6 +21,60 @@ const LandlordBills = ({ embedded = false }) => {
 
   const [previewModalBill, setPreviewModalBill] = useState(null);
   const [zoomImageUrl, setZoomImageUrl] = useState(null);
+  const [editingBill, setEditingBill] = useState(null);
+  const [editForm, setEditForm] = useState({});
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const openEditModal = (bill) => {
+    setEditingBill(bill);
+    setEditForm({
+      roomAmount: bill.roomAmount ?? 0,
+      electricityAmount: bill.electricityAmount ?? 0,
+      waterAmount: bill.waterAmount ?? 0,
+      garbageAmount: bill.garbageAmount ?? 0,
+      wifiAmount: bill.wifiAmount ?? 0,
+      otherAmount: bill.otherAmount ?? 0,
+      otherDescription: bill.otherDescription || '',
+      dueDate: bill.dueDate || '',
+      note: bill.note || ''
+    });
+  };
+
+  const handleSaveEditBill = async (e) => {
+    e.preventDefault();
+    if (!editingBill) return;
+    const total = ['roomAmount', 'electricityAmount', 'waterAmount', 'garbageAmount', 'wifiAmount', 'otherAmount']
+      .reduce((sum, key) => sum + (Number(editForm[key]) || 0), 0);
+    if (total <= 0) {
+      toast.error('Tổng tiền hóa đơn phải lớn hơn 0 đ');
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const res = await billingApi.updateBill(editingBill.id, {
+        roomAmount: Number(editForm.roomAmount) || 0,
+        electricityAmount: Number(editForm.electricityAmount) || 0,
+        waterAmount: Number(editForm.waterAmount) || 0,
+        garbageAmount: Number(editForm.garbageAmount) || 0,
+        wifiAmount: Number(editForm.wifiAmount) || 0,
+        otherAmount: Number(editForm.otherAmount) || 0,
+        otherDescription: editForm.otherDescription || null,
+        dueDate: editForm.dueDate || editingBill.dueDate,
+        note: editForm.note || null
+      });
+      const updated = res.data;
+      setBills(prev => prev.map(b => b.id === editingBill.id ? updated : b));
+      if (previewModalBill && previewModalBill.id === editingBill.id) {
+        setPreviewModalBill(updated);
+      }
+      toast.success(`✓ Đã điều chỉnh số tiền hóa đơn #HDN-${editingBill.id}!`);
+      setEditingBill(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Lỗi cập nhật số tiền hóa đơn');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -108,11 +163,11 @@ const LandlordBills = ({ embedded = false }) => {
     }
 
     const contract = contracts.find(c => String(c.id) === String(bill.contractId));
-    const tenantName = contract?.tenantName || `Khách thuê ID #${bill.tenantId}`;
-    const tenantPhone = contract?.tenantPhone || 'Theo hợp đồng';
-    const landlordName = user?.fullName || bill.bankOwner || 'Chủ nhà trọ Roomily';
-    const roomTitle = contract?.roomNumber ? `Phòng ${contract.roomNumber}` : `Phòng #${bill.roomId}`;
-    const propertyTitle = contract?.propertyTitle || 'Hệ thống Quản lý Nhà trọ Roomily';
+    const tenantName = escapeHtml(contract?.tenantName || `Khách thuê ID #${bill.tenantId}`);
+    const tenantPhone = escapeHtml(contract?.tenantPhone || 'Theo hợp đồng');
+    const landlordName = escapeHtml(user?.fullName || bill.bankOwner || 'Chủ nhà trọ Roomily');
+    const roomTitle = escapeHtml(contract?.roomNumber ? `Phòng ${contract.roomNumber}` : `Phòng #${bill.roomId}`);
+    const propertyTitle = escapeHtml(contract?.propertyTitle || 'Hệ thống Quản lý Nhà trọ Roomily');
 
     const printDate = new Date().toLocaleDateString('vi-VN');
     const issueDateStr = bill.issueDate ? new Date(bill.issueDate).toLocaleDateString('vi-VN') : (bill.createdAt ? new Date(bill.createdAt).toLocaleDateString('vi-VN') : printDate);
@@ -193,7 +248,7 @@ const LandlordBills = ({ embedded = false }) => {
             <tr><td style="text-align: center;">3</td><td><strong>Tiền nước sinh hoạt</strong></td><td>Khối nước / Định mức</td><td class="text-right">${Number(bill.waterAmount) > 0 ? formatMoney(bill.waterAmount) : '0 đ'}</td></tr>
             <tr><td style="text-align: center;">4</td><td><strong>Tiền rác & vệ sinh</strong></td><td>${Number(bill.garbageAmount) > 0 ? 'Phí thu gom' : 'Miễn phí'}</td><td class="text-right">${Number(bill.garbageAmount) > 0 ? formatMoney(bill.garbageAmount) : '0 đ (Miễn phí)'}</td></tr>
             <tr><td style="text-align: center;">5</td><td><strong>Mạng Wifi Internet</strong></td><td>${Number(bill.wifiAmount) > 0 ? 'Phí đường truyền' : 'Bao trọn gói'}</td><td class="text-right">${Number(bill.wifiAmount) > 0 ? formatMoney(bill.wifiAmount) : '0 đ (Miễn phí)'}</td></tr>
-            ${Number(bill.otherAmount) > 0 ? `<tr><td style="text-align: center;">6</td><td><strong>Phụ phí: ${bill.otherDescription || 'Phát sinh'}</strong></td><td>Dịch vụ bổ sung</td><td class="text-right">${formatMoney(bill.otherAmount)}</td></tr>` : ''}
+            ${Number(bill.otherAmount) > 0 ? `<tr><td style="text-align: center;">6</td><td><strong>Phụ phí: ${escapeHtml(bill.otherDescription || 'Phát sinh')}</strong></td><td>Dịch vụ bổ sung</td><td class="text-right">${formatMoney(bill.otherAmount)}</td></tr>` : ''}
             <tr class="total-row"><td colspan="3" style="text-align: right; padding-right: 15px;">TỔNG CỘNG THANH TOÁN:</td><td class="text-right">${formatMoney(bill.totalAmount)}</td></tr>
           </tbody>
         </table>
@@ -467,6 +522,14 @@ const LandlordBills = ({ embedded = false }) => {
                             ) : (
                               <>
                                 <button
+                                  onClick={() => openEditModal(b)}
+                                  className="btn btn-outline"
+                                  style={{ padding: '6px 10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                                  title="Điều chỉnh tiền hóa đơn"
+                                >
+                                  <Pencil size={13} /> Sửa tiền
+                                </button>
+                                <button
                                   onClick={() => handleUpdateStatus(b.id, 'PAID')}
                                   className="btn btn-primary"
                                   style={{ padding: '6px 14px', fontSize: '12px', fontWeight: 700, background: '#16a34a', borderColor: '#16a34a', color: '#fff' }}
@@ -618,6 +681,98 @@ const LandlordBills = ({ embedded = false }) => {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* MODAL ĐIỀU CHỈNH TIỀN HÓA ĐƠN CHƯA THANH TOÁN */}
+      {editingBill && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(2, 6, 23, 0.78)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: '16px'
+        }}>
+          <form
+            onSubmit={handleSaveEditBill}
+            style={{
+              background: 'var(--bg-card)', color: 'var(--text-primary)', borderRadius: '20px',
+              maxWidth: '500px', width: '100%', padding: '24px', position: 'relative',
+              border: '1px solid var(--border-color)', maxHeight: '90vh', overflowY: 'auto'
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setEditingBill(null)}
+              style={{
+                position: 'absolute', top: 16, right: 16, background: 'var(--bg-primary)',
+                color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '50%',
+                width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+              }}
+            >
+              <X size={16} />
+            </button>
+            <h3 style={{ margin: '0 0 4px', fontSize: '18px', fontWeight: 800 }}>
+              Điều Chỉnh Tiền Hóa Đơn #HDN-{editingBill.id}
+            </h3>
+            <p style={{ margin: '0 0 16px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+              Kỳ tháng {editingBill.monthYear} · Tự động tính lại tổng cộng và cập nhật VietQR động
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: 14 }}>
+              {[
+                { key: 'roomAmount', label: 'Tiền thuê phòng (VNĐ)' },
+                { key: 'electricityAmount', label: 'Tiền điện (VNĐ)' },
+                { key: 'waterAmount', label: 'Tiền nước (VNĐ)' },
+                { key: 'garbageAmount', label: 'Tiền rác (VNĐ)' },
+                { key: 'wifiAmount', label: 'Tiền Wifi (VNĐ)' },
+                { key: 'otherAmount', label: 'Phụ phí khác (VNĐ)' },
+              ].map(field => (
+                <div key={field.key}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, color: 'var(--text-secondary)' }}>
+                    {field.label}
+                  </label>
+                  <input
+                    type="number" min="0" step="1000"
+                    value={editForm[field.key] ?? 0}
+                    onChange={e => setEditForm(prev => ({ ...prev, [field.key]: e.target.value }))}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontWeight: 700, fontSize: 13.5 }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, color: 'var(--text-secondary)' }}>Tên phụ phí</label>
+                <input
+                  type="text"
+                  value={editForm.otherDescription || ''}
+                  onChange={e => setEditForm(prev => ({ ...prev, otherDescription: e.target.value }))}
+                  placeholder="VD: Giảm giá tháng đầu..."
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 13 }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, color: 'var(--text-secondary)' }}>Hạn nộp tiền</label>
+                <input
+                  type="date"
+                  value={editForm.dueDate || ''}
+                  onChange={e => setEditForm(prev => ({ ...prev, dueDate: e.target.value }))}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 13 }}
+                />
+              </div>
+            </div>
+            <div style={{ background: 'rgba(37, 99, 235, 0.08)', padding: '10px 14px', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <span style={{ fontWeight: 700, fontSize: 13 }}>Tổng tiền sau điều chỉnh:</span>
+              <strong style={{ fontSize: 17, color: '#2563eb' }}>
+                {formatMoney(['roomAmount', 'electricityAmount', 'waterAmount', 'garbageAmount', 'wifiAmount', 'otherAmount'].reduce((s, k) => s + (Number(editForm[k]) || 0), 0))}
+              </strong>
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button type="button" onClick={() => setEditingBill(null)} className="btn btn-outline" style={{ padding: '8px 16px' }}>
+                Hủy
+              </button>
+              <button type="submit" disabled={savingEdit} className="btn btn-primary" style={{ padding: '8px 18px', fontWeight: 700 }}>
+                {savingEdit ? 'Đang lưu...' : 'Lưu điều chỉnh'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

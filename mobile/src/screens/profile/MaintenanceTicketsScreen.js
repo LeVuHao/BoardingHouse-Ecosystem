@@ -290,7 +290,7 @@ export default function MaintenanceTicketsScreen({ navigation }) {
               <View style={styles.cardFooter}>
                 <View style={styles.roomTag}>
                   <Ionicons name="home-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
-                  <Text style={styles.roomTagText}>{item.roomNumber || 'Phòng 204'}</Text>
+                  <Text style={styles.roomTagText}>{item.roomNumber || (item.roomId ? `Phòng #${item.roomId}` : 'Phòng của tôi')}</Text>
                 </View>
                 <Text style={styles.timeText}>{item.createdAt || 'Gần đây'}</Text>
               </View>

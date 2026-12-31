@@ -5,6 +5,10 @@ const CompareContext = createContext(null);
 
 const MAX_COMPARE = 3;
 
+/**
+ * Context quản lý trạng thái so sánh phòng trọ toàn ứng dụng (tối đa 3 phòng cùng lúc).
+ * Cung cấp các thao tác thêm, xóa, làm rỗng danh sách và điều khiển modal bảng so sánh chi tiết.
+ */
 export const CompareProvider = ({ children }) => {
   const [compareList, setCompareList] = useState([]);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);

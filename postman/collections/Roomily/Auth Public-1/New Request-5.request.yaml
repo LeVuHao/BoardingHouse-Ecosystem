@@ -1,5 +1,5 @@
 $kind: http-request
-name: New Request
-url: ""
+name: "TC-SOAP-01 Fetch WSDL Contract"
+url: "{{base_gateway}}/ws/transactions.wsdl"
 method: GET
-order: 4492395451531475
+order: 1789225973480

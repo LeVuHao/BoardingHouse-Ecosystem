@@ -439,9 +439,10 @@ img {
   color: var(--ink);
   font-size: 20px;
   font-weight: 800;
+  letter-spacing: -0.02em;
 }
 .brand span {
-  color: var(--accent);
+  color: inherit;
 }
 .site-header {
   position: sticky;

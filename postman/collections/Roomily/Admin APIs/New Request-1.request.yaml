@@ -1,5 +1,8 @@
 $kind: http-request
-name: New Request
-url: ""
+name: "TC-REST-04 Internal Endpoint Guard (Expect 403)"
+url: "{{base_gateway}}/api/v1/auth/internal/users/batch?ids=1"
 method: GET
-order: 997644459882937
+headers:
+  - key: Authorization
+    value: "Bearer {{jwt_admin}}"
+order: 1789225973482

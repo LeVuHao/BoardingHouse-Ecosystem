@@ -1,5 +1,14 @@
 $kind: http-request
-name: New Request
-url: ""
-method: GET
-order: 4361288791092504
+name: "TC-REST-05 Forgot Password (OTP 6 digits)"
+url: "{{base_gateway}}/api/v1/auth/forgot-password"
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "demo.user@roomily.test"
+    }
+order: 1789225973477

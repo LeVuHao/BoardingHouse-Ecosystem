@@ -46,6 +46,10 @@ public class AuthService {
 
     private final SecureRandom secureRandom = new SecureRandom();
 
+    /**
+     * Tạo đơn đăng ký / nâng cấp tài khoản lên Chủ trọ (LANDLORD).
+     * Sinh mã thanh toán duy nhất dạng SEPAYLL... với mức phí mặc định 5.000 đ để đối soát qua VietQR SePay.
+     */
     @Transactional
     public com.roomily.auth.dto.response.LandlordRegistrationResponse createLandlordRequest(com.roomily.auth.dto.request.CreateLandlordApplicationRequest req) {
         boolean userExists = userRepository.existsByEmail(req.getEmail().trim().toLowerCase());
@@ -53,6 +57,12 @@ public class AuthService {
             User existing = userRepository.findByEmail(req.getEmail().trim().toLowerCase()).orElse(null);
             if (existing != null && "LANDLORD".equalsIgnoreCase(existing.getRole())) {
                 throw new BadRequestException("Email này đã có tài khoản chủ trọ trong hệ thống");
+            }
+            if (existing != null && "ADMIN".equalsIgnoreCase(existing.getRole())) {
+                throw new BadRequestException("Không thể tạo đơn đăng ký chủ trọ cho tài khoản quản trị viên");
+            }
+            if (existing != null && "SUSPENDED".equalsIgnoreCase(existing.getStatus())) {
+                throw new BadRequestException("Tài khoản đang bị khóa, vui lòng liên hệ quản trị viên");
             }
         } else {
             if (req.getDesiredPassword() == null || req.getDesiredPassword().trim().length() < 6) {
@@ -106,20 +116,32 @@ public class AuthService {
         return processSepayWebhook(webhook, null);
     }
 
+    /**
+     * Xử lý Webhook từ SePay khi có giao dịch chuyển khoản vào tài khoản hệ thống.
+     * Quy trình gồm: xác thực API Key -> kiểm tra tiền vào -> chống xử lý trùng (Idempotency)
+     * -> khớp mã thanh toán SEPAYLL trên đơn PENDING -> kiểm tra đủ số tiền -> nâng cấp quyền LANDLORD.
+     */
     @Transactional
     public boolean processSepayWebhook(com.roomily.auth.dto.request.SepayWebhookRequest webhook, String authHeader) {
         if (webhook == null) return false;
 
         // 1. Kiểm tra xác thực Webhook Token / API Key (nếu hệ thống có cấu hình)
-        String expectedKey = (sepayApiKey != null && !sepayApiKey.isBlank()) ? sepayApiKey : sepayWebhookToken;
-        if (expectedKey != null && !expectedKey.isBlank()) {
-            if (authHeader == null || (!authHeader.contains(expectedKey) && !authHeader.equalsIgnoreCase("Apikey " + expectedKey))) {
-                log.warn("[SePay Webhook] Từ chối webhook: Authorization header không khớp API Key! Header: {}", authHeader);
+        String expectedKey = (sepayApiKey != null && !sepayApiKey.isBlank()) ? sepayApiKey.trim() : (sepayWebhookToken != null ? sepayWebhookToken.trim() : "");
+        if (!expectedKey.isBlank()) {
+            if (!matchesWebhookKey(authHeader, expectedKey)) {
+                log.warn("[SePay Webhook] Từ chối webhook: Authorization header không khớp API Key!");
                 return false;
             }
+        } else {
+            log.warn("[SePay Webhook] SEPAY_API_KEY/SEPAY_WEBHOOK_TOKEN chưa được cấu hình — chạy ở chế độ tương thích demo");
         }
 
-        // 2. Kiểm tra loại giao dịch: chỉ xử lý tiền vào hoặc transferAmount > 0
+        // 2. Kiểm tra loại giao dịch: chỉ xử lý tiền vào và transferAmount > 0
+        if (webhook.getTransferType() != null && !webhook.getTransferType().isBlank()
+                && !"in".equalsIgnoreCase(webhook.getTransferType().trim())) {
+            log.info("[SePay Webhook] Bỏ qua giao dịch không phải tiền vào (transferType={})", webhook.getTransferType());
+            return false;
+        }
         if (webhook.getTransferAmount() == null || webhook.getTransferAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
             log.info("[SePay Webhook] Bỏ qua giao dịch không phải nạp tiền: {}", webhook);
             return false;
@@ -203,15 +225,24 @@ public class AuthService {
                     .emailVerified(true)
                     .build();
         } else {
+            if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+                log.warn("[SePay Webhook] Từ chối thay đổi vai trò tài khoản ADMIN: {}", email);
+                return false;
+            }
+            if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
+                log.warn("[SePay Webhook] Từ chối tự mở khóa tài khoản đang bị SUSPENDED: {}", email);
+                return false;
+            }
             user.setRole("LANDLORD");
-            user.setStatus("ACTIVE");
             if (matchedRequest.getPhoneNumber() != null && !matchedRequest.getPhoneNumber().isBlank()) {
                 user.setPhoneNumber(matchedRequest.getPhoneNumber());
             }
             if (matchedRequest.getIdCardNumber() != null && !matchedRequest.getIdCardNumber().isBlank()) {
                 user.setIdCardNumber(matchedRequest.getIdCardNumber());
             }
-            if (matchedRequest.getDesiredPassword() != null && !matchedRequest.getDesiredPassword().isBlank()) {
+            // Không ghi đè mật khẩu của tài khoản đã tồn tại để ngăn chiếm đoạt tài khoản
+            if ((user.getPassword() == null || user.getPassword().isBlank())
+                    && matchedRequest.getDesiredPassword() != null && !matchedRequest.getDesiredPassword().isBlank()) {
                 user.setPassword(matchedRequest.getDesiredPassword());
             }
         }
@@ -469,6 +500,22 @@ public class AuthService {
     }
     private String generateCode() {
         return String.format("%06d", secureRandom.nextInt(1_000_000));
+    }
+
+    private boolean matchesWebhookKey(String authHeader, String expectedKey) {
+        if (authHeader == null || authHeader.isBlank()) {
+            return false;
+        }
+        String candidate = authHeader.trim();
+        if (candidate.regionMatches(true, 0, "Apikey ", 0, 7)) {
+            candidate = candidate.substring(7).trim();
+        } else if (candidate.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            candidate = candidate.substring(7).trim();
+        }
+        return java.security.MessageDigest.isEqual(
+                candidate.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                expectedKey.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        );
     }
 
     private boolean isBlank(String s) {

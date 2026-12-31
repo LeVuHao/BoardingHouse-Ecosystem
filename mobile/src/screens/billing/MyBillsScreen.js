@@ -79,7 +79,7 @@ export const MyBillsScreen = () => {
         bankName: bill.bankName,
         bankAccount: bill.bankAccount,
         accountHolder: bill.bankOwner,
-        paymentCode: `BILL-${bill.id}`,
+        paymentCode: `BILL${bill.id}`,
         note: bill.note,
         landlordPhone: contract?.landlordPhone,
         isCustomQr: Boolean(bill.qrImageUrl),

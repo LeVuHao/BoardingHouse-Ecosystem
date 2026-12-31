@@ -1,5 +1,20 @@
 $kind: http-request
-name: New Request
-url: ""
-method: GET
-order: 2172678385780267
+name: "TC-PAY-01..03 SePay Webhook Simulation"
+url: "{{base_gateway}}/api/v1/payments/sepay-webhook"
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: "Apikey {{sepay_api_key}}"
+body:
+  type: json
+  content: |-
+    {
+      "id": 9001,
+      "gateway": "BIDV",
+      "transferType": "in",
+      "transferAmount": 1000000,
+      "content": "CK BILL1"
+    }
+order: 1789225973483

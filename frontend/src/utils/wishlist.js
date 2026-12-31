@@ -1,3 +1,7 @@
+/**
+ * Tiện ích quản lý danh sách phòng trọ yêu thích (Wishlist) phía client.
+ * Lưu trữ cục bộ trong localStorage dưới khóa "roomily_wishlist" để giữ trạng thái ngay cả khi tải lại trang.
+ */
 export const getWishlist = () => {
   const data = localStorage.getItem("roomily_wishlist");
   return data ? JSON.parse(data) : [];

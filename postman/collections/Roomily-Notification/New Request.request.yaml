@@ -1,4 +1,8 @@
 $kind: http-request
-url: ""
+name: "Get My Notifications via Gateway"
+url: "{{base_gateway}}/api/v1/notifications"
 method: GET
-order: 1789232076744
+headers:
+  - key: Authorization
+    value: "Bearer {{jwt_user}}"
+order: 1789225973484

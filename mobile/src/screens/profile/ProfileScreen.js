@@ -178,7 +178,7 @@ export const ProfileScreen = ({ navigation }) => {
         <View style={styles.menuItem}>
           <Text style={styles.menuIcon}>🏢</Text>
           <Text style={styles.menuLabel}>Nhóm phát triển</Text>
-          <Text style={styles.menuValue}>Hảo - Huy - Hùng - Hoàng</Text>
+          <Text style={styles.menuValue}>Hảo - Dương - Huy</Text>
         </View>
       </View>
 

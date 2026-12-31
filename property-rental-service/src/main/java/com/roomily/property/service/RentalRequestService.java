@@ -46,6 +46,11 @@ public class RentalRequestService {
     private final com.roomily.property.repository.ForumPostRepository forumPostRepository;
     private final ForumPostService forumPostService;
 
+    /**
+     * Tiếp nhận yêu cầu thuê phòng mới hoặc xin ở ghép từ người dùng.
+     * Tự động ánh xạ bài đăng diễn đàn sang phòng thực tế, kiểm tra sức chứa,
+     * chống gửi trùng yêu cầu PENDING và đẩy sự kiện thông báo cho chủ trọ qua RabbitMQ.
+     */
     @Transactional
     public RentalRequestResponse createRentalRequest(Long userId, CreateRentalRequestDto req) {
         Room room = null;
@@ -172,6 +177,12 @@ public class RentalRequestService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Phê duyệt yêu cầu thuê phòng hoặc ở ghép sử dụng khóa phân tán Redisson theo từng phòng (lock:room:{roomId}).
+     * Cơ chế khóa đảm bảo xử lý tuần tự các yêu cầu đồng thời trên cùng một phòng,
+     * tự động sinh bản ghi cư dân (Tenant), hợp đồng (Contract), chia tiền phòng nếu ở ghép
+     * và cập nhật trạng thái bài đăng diễn đàn.
+     */
     @Transactional
     public Map<String, Object> approveRentalRequest(Long requestId, Long landlordUserId) {
         RentalRequest req = rentalRequestRepository.findById(requestId)

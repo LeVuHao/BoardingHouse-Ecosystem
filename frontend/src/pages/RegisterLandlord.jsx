@@ -162,7 +162,7 @@ const RegisterLandlord = () => {
       } else if (data.status === "REJECTED") {
         toast.error("Yêu cầu của bạn đã bị từ chối: " + (data.rejectionReason || "Chưa rõ lý do"));
       } else {
-        toast.info("Đơn đăng ký đang ở trạng thái: Chờ đối soát giao dịch chuyển khoản.");
+        toast("Đơn đăng ký đang ở trạng thái: Chờ đối soát giao dịch chuyển khoản.", { icon: "⏳" });
       }
     } catch (err) {
       toast.error("Không kiểm tra được trạng thái lúc này.");

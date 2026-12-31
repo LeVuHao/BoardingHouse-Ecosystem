@@ -22,6 +22,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.List;
 
+/**
+ * Bộ lọc bảo mật tập trung (GlobalFilter) tại API Gateway.
+ * Thực hiện 3 nhiệm vụ chính trước khi chuyển tiếp request vào các microservice nội bộ:
+ * 1. Chặn truy cập trực tiếp từ bên ngoài vào các endpoint nội bộ (/internal/**).
+ * 2. Xác thực chữ ký JWT Bearer token đối với các route yêu cầu đăng nhập.
+ * 3. Kiểm tra phân quyền ADMIN cho nhóm route quản trị và gắn thông tin định danh
+ *    (X-User-Id, X-User-Role, X-User-Email) vào HTTP header gửi xuống service đích.
+ */
 @Component
 public class AuthenticationFilter implements GlobalFilter, Ordered {
 
@@ -49,7 +57,16 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
 
-        // 0. Endpoint nội bộ (service-to-service) không bao giờ được gọi từ bên ngoài
+        // 0. Xóa các header danh tính nội bộ nếu client tự gửi lên để tránh giả mạo (header spoofing)
+        ServerHttpRequest sanitizedRequest = request.mutate()
+                .headers(headers -> {
+                    headers.remove("X-User-Id");
+                    headers.remove("X-User-Role");
+                    headers.remove("X-User-Email");
+                })
+                .build();
+
+        // 0.1 Endpoint nội bộ (service-to-service) không bao giờ được gọi từ bên ngoài
         if (path.contains("/internal/")) {
             return onError(exchange, "Bạn không có quyền truy cập tài nguyên này", HttpStatus.FORBIDDEN);
         }
@@ -74,21 +91,16 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
                 String email = claims.get("email", String.class);
 
                 // Role-based access control for admin endpoints
-                if (path.startsWith("/api/v1/auth/admin") || path.startsWith("/api/v1/admin")) {
-                    if (!"ADMIN".equalsIgnoreCase(role)) {
-                        return onError(exchange, "Bạn không có quyền truy cập tài nguyên này", HttpStatus.FORBIDDEN);
-                    }
-                }
-
-                // Role-based access control for admin endpoints
-                if (path.startsWith("/api/v1/auth/admin")) {
+                if (path.startsWith("/api/v1/auth/admin")
+                        || path.startsWith("/api/v1/admin")
+                        || path.startsWith("/api/v1/properties/admin")) {
                     if (!"ADMIN".equalsIgnoreCase(role)) {
                         return onError(exchange, "Bạn không có quyền truy cập tài nguyên này", HttpStatus.FORBIDDEN);
                     }
                 }
 
                 // Mutate request with extracted user information headers
-                ServerHttpRequest mutatedRequest = request.mutate()
+                ServerHttpRequest mutatedRequest = sanitizedRequest.mutate()
                         .header("X-User-Id", userId)
                         .header("X-User-Role", role)
                         .header("X-User-Email", email != null ? email : "")
@@ -96,20 +108,23 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
 
                 return chain.filter(exchange.mutate().request(mutatedRequest).build());
             } catch (Exception ex) {
-                return onError(exchange, "Invalid or expired JWT token: " + ex.getMessage(), HttpStatus.UNAUTHORIZED);
+                return onError(exchange, "Invalid or expired JWT token", HttpStatus.UNAUTHORIZED);
             }
         }
 
-        return chain.filter(exchange);
+        return chain.filter(exchange.mutate().request(sanitizedRequest).build());
     }
 
     private boolean isSecured(String path, String method) {
-        // GET requests to rooms, properties, and forum feed details / search can be public
+        // GET requests to static uploads, rooms, properties, and forum feed details / search can be public
         if ("GET".equalsIgnoreCase(method)) {
+            if (path.startsWith("/uploads/")) {
+                return false;
+            }
             if (path.startsWith("/api/v1/rooms") || path.startsWith("/api/v1/properties") || path.startsWith("/api/v1/rental/forum") || path.startsWith("/api/v1/rental/posts")
                     || path.startsWith("/api/v1/amenities")) {
                 if (!path.contains("/my-") && !path.contains("/requests") && !path.contains("/messages")
-                        && !path.contains("/conversation")) {
+                        && !path.contains("/conversation") && !path.contains("/admin")) {
                     return false;
                 }
             }
@@ -132,7 +147,8 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(httpStatus);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        String jsonResponse = String.format("{\"success\": false, \"message\": \"%s\", \"data\": null}", err);
+        String safeErr = err == null ? "Unauthorized" : err.replace("\\", "\\\\").replace("\"", "\\\"");
+        String jsonResponse = String.format("{\"success\": false, \"message\": \"%s\", \"data\": null}", safeErr);
         DataBuffer buffer = response.bufferFactory().wrap(jsonResponse.getBytes(StandardCharsets.UTF_8));
         return response.writeWith(Mono.just(buffer));
     }

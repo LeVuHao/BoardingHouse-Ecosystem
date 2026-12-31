@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { 
   MapPin, Clock, Phone, Send, MessageCircle, ArrowLeft, 
   User, Maximize2, Home, Sparkles, Users, CheckCircle2, 
@@ -33,6 +33,7 @@ const timeAgo = (dateStr) => {
 
 const ForumPostDetail = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -395,13 +396,6 @@ const ForumPostDetail = () => {
     } catch (err) {
       toast.error("Không thể cập nhật trạng thái thuê phòng");
     }
-  };
-
-  const handleReportSubmit = (e) => {
-    e.preventDefault();
-    toast.success("Đã gửi báo cáo vi phạm tới Ban Quản Trị. Xin cảm ơn!");
-    setReportModalOpen(false);
-    setReportReason("");
   };
 
   if (loading) {

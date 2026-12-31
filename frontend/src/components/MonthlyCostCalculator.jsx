@@ -19,6 +19,11 @@ const ELEC_HABITS = [
 // Tiêu thụ nước ước tính (m³/người/tháng)
 const WATER_PER_PERSON = 4;
 
+/**
+ * Component bảng ước tính tổng chi phí sinh hoạt hằng tháng cho người thuê.
+ * Tính toán tự động theo thời gian thực (useMemo) dựa trên: giá phòng gốc,
+ * thói quen dùng điện (kWh), số người ở (khối nước), số xe máy và phí dịch vụ/Wifi.
+ */
 const MonthlyCostCalculator = ({ room }) => {
   const [occupants, setOccupants] = useState(1);
   const [motorbikes, setMotorbikes] = useState(1);

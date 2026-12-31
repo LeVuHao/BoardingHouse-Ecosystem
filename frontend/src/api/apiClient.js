@@ -74,6 +74,7 @@ export const billingApi = {
   getMyBills: () => api.get("/bills/my-bills"),
   getLandlordBills: () => api.get("/bills/landlord-bills"),
   createBill: (data) => api.post("/bills", data),
+  updateBill: (billId, data) => api.put(`/bills/${billId}`, data),
   updateBillStatus: (billId, status) =>
     api.patch(`/bills/${billId}/status?status=${status}`),
   requestBillConfirmation: (billId, data) =>

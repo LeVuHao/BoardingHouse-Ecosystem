@@ -80,7 +80,7 @@ services:
       TZ: Asia/Ho_Chi_Minh
       JAVA_TOOL_OPTIONS: "-Xms48m -Xmx224m -XX:+UseG1GC -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=30"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health || wget -qO- http://localhost:8761/actuator/health || exit 1"]
       interval: 20s
       timeout: 10s
       retries: 5
@@ -104,6 +104,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: root123
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       SPRING_RABBITMQ_HOST: rabbitmq
+      SEPAY_API_KEY: ${SEPAY_API_KEY:-}
+      SEPAY_WEBHOOK_TOKEN: ${SEPAY_WEBHOOK_TOKEN:-}
     depends_on:
       mysql:
         condition: service_healthy
@@ -159,6 +161,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: root123
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       SPRING_RABBITMQ_HOST: rabbitmq
+      SEPAY_API_KEY: ${SEPAY_API_KEY:-}
+      SEPAY_WEBHOOK_TOKEN: ${SEPAY_WEBHOOK_TOKEN:-}
     depends_on:
       mysql:
         condition: service_healthy

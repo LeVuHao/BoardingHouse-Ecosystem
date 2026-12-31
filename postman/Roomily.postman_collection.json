@@ -1,0 +1,155 @@
+{
+  "info": {
+    "name": "Roomily Microservices - Full Smoke & Grading Pack",
+    "description": "Bộ Postman Collection kiểm thử REST API (Bảng 4.3), SOAP/WSDL (Bảng 4.4) và SePay Webhook (Bảng 4.6) đi qua API Gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_gateway", "value": "http://localhost:8080" },
+    { "key": "jwt_admin", "value": "" },
+    { "key": "jwt_user", "value": "" },
+    { "key": "jwt_landlord", "value": "" },
+    { "key": "sepay_api_key", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth & Gateway Security (TC-REST-01..05)",
+      "item": [
+        {
+          "name": "TC-REST-01 Login Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_gateway}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@phongtro.vn\",\n  \"password\": \"Admin@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC-REST-02 Missing Authorization Header (Expect 401)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_gateway}}/api/v1/bills/my-bills"
+          }
+        },
+        {
+          "name": "TC-REST-03 Admin Guard with USER Token (Expect 403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_user}}" }],
+            "url": "{{base_gateway}}/api/v1/auth/admin/users"
+          }
+        },
+        {
+          "name": "TC-REST-04 Internal Endpoint Blocked at Gateway (Expect 403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_admin}}" }],
+            "url": "{{base_gateway}}/api/v1/auth/internal/users/batch?ids=1"
+          }
+        },
+        {
+          "name": "TC-REST-05 Forgot Password OTP",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_gateway}}/api/v1/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo.user@roomily.test\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Notifications & Billing (TC-REST-08 & TC-PAY-01..05)",
+      "item": [
+        {
+          "name": "Get My Notifications",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_user}}" }],
+            "url": "{{base_gateway}}/api/v1/notifications"
+          }
+        },
+        {
+          "name": "Mark All Notifications As Read",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_user}}" }],
+            "url": "{{base_gateway}}/api/v1/notifications/read-all"
+          }
+        },
+        {
+          "name": "TC-PAY-01 Partial Payment via SePay Webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Apikey {{sepay_api_key}}" }
+            ],
+            "url": "{{base_gateway}}/api/v1/payments/sepay-webhook",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 9001,\n  \"gateway\": \"BIDV\",\n  \"transferType\": \"in\",\n  \"transferAmount\": 1000000,\n  \"content\": \"CK BILL1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC-PAY-02 Idempotent Replay (Same SePay ID 9001)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Apikey {{sepay_api_key}}" }
+            ],
+            "url": "{{base_gateway}}/api/v1/payments/sepay-webhook",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 9001,\n  \"gateway\": \"BIDV\",\n  \"transferType\": \"in\",\n  \"transferAmount\": 1000000,\n  \"content\": \"CK BILL1\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. SOAP / WSDL (TC-SOAP-01..03)",
+      "item": [
+        {
+          "name": "TC-SOAP-01 Get WSDL Contract",
+          "request": {
+            "method": "GET",
+            "url": "{{base_gateway}}/ws/transactions.wsdl"
+          }
+        },
+        {
+          "name": "TC-SOAP-02 GetTransactionStatusRequest",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "text/xml;charset=UTF-8" }],
+            "url": "{{base_gateway}}/ws",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:soap=\"http://roomily.com/billing/soap\">\n   <soapenv:Header/>\n   <soapenv:Body>\n      <soap:GetTransactionStatusRequest>\n         <soap:vnpTxnRef>SEPAY_9001</soap:vnpTxnRef>\n      </soap:GetTransactionStatusRequest>\n   </soapenv:Body>\n</soapenv:Envelope>"
+            }
+          }
+        },
+        {
+          "name": "TC-SOAP-03 GetTransactionStatusRequest (NOT_FOUND)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "text/xml;charset=UTF-8" }],
+            "url": "{{base_gateway}}/ws",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:soap=\"http://roomily.com/billing/soap\">\n   <soapenv:Header/>\n   <soapenv:Body>\n      <soap:GetTransactionStatusRequest>\n         <soap:vnpTxnRef>SEPAY_KHONGTONTAI_999</soap:vnpTxnRef>\n      </soap:GetTransactionStatusRequest>\n   </soapenv:Body>\n</soapenv:Envelope>"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

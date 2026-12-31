@@ -1,4 +1,8 @@
 $kind: http-request
-url: ""
+name: "TC-REST-03 Admin Users (RBAC 403 for USER / 200 for ADMIN)"
+url: "{{base_gateway}}/api/v1/auth/admin/users"
 method: GET
-order: 1789229142047
+headers:
+  - key: Authorization
+    value: "Bearer {{jwt_admin}}"
+order: 1789225973481
