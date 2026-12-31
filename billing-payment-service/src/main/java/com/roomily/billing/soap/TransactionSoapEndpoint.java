@@ -8,6 +8,11 @@ import org.springframework.ws.server.endpoint.annotation.PayloadRoot;
 import org.springframework.ws.server.endpoint.annotation.RequestPayload;
 import org.springframework.ws.server.endpoint.annotation.ResponsePayload;
 
+/**
+ * Endpoint Web Service chuẩn SOAP (XML) phục vụ tra cứu trạng thái giao dịch thanh toán.
+ * Nhận request GetTransactionStatusRequest theo namespace chuẩn và truy vấn bảng
+ * payment_transactions theo mã tham chiếu giao dịch (vnpTxnRef).
+ */
 @Endpoint
 @RequiredArgsConstructor
 public class TransactionSoapEndpoint {

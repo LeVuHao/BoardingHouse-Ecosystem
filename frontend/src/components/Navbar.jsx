@@ -81,7 +81,7 @@ const Navbar = () => {
       <div className="wrap site-nav">
         {/* Brand Logo */}
         <Link to="/" className="brand">
-          Room<span>ily</span>
+          Roomily
         </Link>
 
         {/* Navigation Links */}

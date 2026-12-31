@@ -405,6 +405,9 @@ const LandlordCreateBill = ({
                   <div>
                     <span style={{ color: 'var(--text-secondary)' }}>Giá thuê HĐ: </span>
                     <strong style={{ color: '#10b981' }}>{formatMoney(selectedContract.rentalPrice)}</strong>
+                    <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginLeft: 4 }}>
+                      (có thể điều chỉnh bên dưới)
+                    </span>
                   </div>
                 </div>
               )}
@@ -497,13 +500,46 @@ const LandlordCreateBill = ({
                     <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontWeight: 700, fontSize: 14 }}>
                       <input type="checkbox" checked={applyRoom} onChange={(e) => setApplyRoom(e.target.checked)} style={{ width: 18, height: 18, accentColor: '#2563eb' }} />
                       <span>🏠 Tiền thuê phòng trọ</span>
+                      {selectedContract && applyRoom && Number(roomAmount || 0) !== Number(selectedContract.rentalPrice || 0) && (
+                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: 'rgba(245, 158, 11, 0.16)', color: '#d97706', fontWeight: 700 }}>
+                          Đã điều chỉnh so với HĐ
+                        </span>
+                      )}
                     </label>
                     {applyRoom && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        {selectedContract && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setRoomAmount(selectedContract.rentalPrice || '')}
+                              style={{ fontSize: 11, padding: '4px 8px', borderRadius: 6, background: 'var(--bg-card)', border: '1px solid var(--border-color)', color: '#2563eb', fontWeight: 700, cursor: 'pointer' }}
+                              title="Khôi phục đúng giá hợp đồng"
+                            >
+                              Theo HĐ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRoomAmount(Math.max(0, (Number(roomAmount) || 0) - 500000))}
+                              style={{ fontSize: 11, padding: '4px 8px', borderRadius: 6, background: 'var(--bg-card)', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                              title="Giảm 500.000 đ"
+                            >
+                              -500k
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRoomAmount((Number(roomAmount) || 0) + 500000)}
+                              style={{ fontSize: 11, padding: '4px 8px', borderRadius: 6, background: 'var(--bg-card)', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                              title="Tăng 500.000 đ"
+                            >
+                              +500k
+                            </button>
+                          </>
+                        )}
                         <input
-                          type="number" min="0" step="1000" placeholder="Nhập số tiền..."
+                          type="number" min="0" step="10000" placeholder="Nhập số tiền..."
                           value={roomAmount} onChange={(e) => setRoomAmount(e.target.value)}
-                          style={{ width: 170, padding: '7px 12px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontWeight: 700, fontSize: 13.5, outline: 'none' }}
+                          style={{ width: 155, padding: '7px 12px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontWeight: 700, fontSize: 13.5, outline: 'none' }}
                         />
                         <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>VNĐ</span>
                       </div>

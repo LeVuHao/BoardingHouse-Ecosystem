@@ -57,6 +57,18 @@ public class BillingController {
     }
 
     /**
+     * Chủ trọ điều chỉnh số tiền các khoản phí của hóa đơn chưa thanh toán
+     */
+    @PutMapping("/bills/{billId}")
+    public ResponseEntity<ApiResponse<BillResponse>> updateBillAmounts(
+            @RequestHeader("X-User-Id") Long landlordId,
+            @PathVariable Long billId,
+            @RequestBody CreateBillRequest req) {
+        BillResponse res = billingService.updateBillAmounts(landlordId, billId, req);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật số tiền hóa đơn thành công", res));
+    }
+
+    /**
      * Người thuê gửi yêu cầu xác nhận đã chuyển khoản cho Chủ trọ
      */
     @PostMapping("/bills/{billId}/request-confirmation")

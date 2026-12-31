@@ -46,6 +46,10 @@ public class AuthService {
 
     private final SecureRandom secureRandom = new SecureRandom();
 
+    /**
+     * Tạo đơn đăng ký / nâng cấp tài khoản lên Chủ trọ (LANDLORD).
+     * Sinh mã thanh toán duy nhất dạng SEPAYLL... với mức phí mặc định 5.000 đ để đối soát qua VietQR SePay.
+     */
     @Transactional
     public com.roomily.auth.dto.response.LandlordRegistrationResponse createLandlordRequest(com.roomily.auth.dto.request.CreateLandlordApplicationRequest req) {
         boolean userExists = userRepository.existsByEmail(req.getEmail().trim().toLowerCase());
@@ -112,6 +116,11 @@ public class AuthService {
         return processSepayWebhook(webhook, null);
     }
 
+    /**
+     * Xử lý Webhook từ SePay khi có giao dịch chuyển khoản vào tài khoản hệ thống.
+     * Quy trình gồm: xác thực API Key -> kiểm tra tiền vào -> chống xử lý trùng (Idempotency)
+     * -> khớp mã thanh toán SEPAYLL trên đơn PENDING -> kiểm tra đủ số tiền -> nâng cấp quyền LANDLORD.
+     */
     @Transactional
     public boolean processSepayWebhook(com.roomily.auth.dto.request.SepayWebhookRequest webhook, String authHeader) {
         if (webhook == null) return false;

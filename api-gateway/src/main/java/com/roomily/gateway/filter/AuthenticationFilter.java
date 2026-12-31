@@ -22,6 +22,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.List;
 
+/**
+ * Bộ lọc bảo mật tập trung (GlobalFilter) tại API Gateway.
+ * Thực hiện 3 nhiệm vụ chính trước khi chuyển tiếp request vào các microservice nội bộ:
+ * 1. Chặn truy cập trực tiếp từ bên ngoài vào các endpoint nội bộ (/internal/**).
+ * 2. Xác thực chữ ký JWT Bearer token đối với các route yêu cầu đăng nhập.
+ * 3. Kiểm tra phân quyền ADMIN cho nhóm route quản trị và gắn thông tin định danh
+ *    (X-User-Id, X-User-Role, X-User-Email) vào HTTP header gửi xuống service đích.
+ */
 @Component
 public class AuthenticationFilter implements GlobalFilter, Ordered {
 

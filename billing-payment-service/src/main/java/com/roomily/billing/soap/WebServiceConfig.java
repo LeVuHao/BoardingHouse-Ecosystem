@@ -12,6 +12,10 @@ import org.springframework.ws.wsdl.wsdl11.DefaultWsdl11Definition;
 import org.springframework.xml.xsd.SimpleXsdSchema;
 import org.springframework.xml.xsd.XsdSchema;
 
+/**
+ * Cấu hình Spring Web Services (SOAP) theo hướng Contract-First từ tệp schema transactions.xsd.
+ * Tự động phát hành tài liệu mô tả dịch vụ WSDL tại đường dẫn /ws/transactions.wsdl.
+ */
 @EnableWs
 @Configuration
 public class WebServiceConfig extends WsConfigurerAdapter {

@@ -45,6 +45,10 @@ const getBestRoom = (rooms) => {
   }, rooms[0]);
 };
 
+/**
+ * Modal so sánh trực quan 2–3 phòng trọ song song theo giá thuê, diện tích, tiện ích và vị trí.
+ * Tự động đánh dấu các tiện ích hiện có và gợi ý phòng tối ưu dựa trên số tiện ích và đơn giá.
+ */
 const CompareModal = () => {
   const { compareList, isCompareModalOpen, closeCompareModal, clearCompare } = useCompare();
 

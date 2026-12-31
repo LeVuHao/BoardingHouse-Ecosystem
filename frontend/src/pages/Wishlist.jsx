@@ -3,6 +3,10 @@ import { Link } from "react-router-dom";
 import { getWishlist, toggleWishlist } from "../utils/wishlist";
 import { Heart, MapPin, Maximize2, Eye, Trash2 } from "lucide-react";
 
+/**
+ * Trang Danh sách phòng đã lưu (Wishlist) dành cho người thuê.
+ * Đọc và đồng bộ dữ liệu trực tiếp từ localStorage qua tiện ích wishlist.js.
+ */
 const Wishlist = () => {
   const [savedRooms, setSavedRooms] = useState([]);
 

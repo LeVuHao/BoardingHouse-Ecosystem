@@ -72,6 +72,11 @@ public class BillingService {
         );
     }
 
+    /**
+     * Tạo hóa đơn hàng tháng với các khoản phí bóc tách (phòng, điện, nước, rác, wifi, phụ phí).
+     * Hỗ trợ 2 chế độ nhận tiền: PERSONAL_QR (mặc định dùng QR/STK cá nhân chủ trọ, xác nhận thủ công)
+     * hoặc SEPAY_AUTO (dùng tài khoản SePay để Webhook tự động gạch nợ), đồng thời bắn sự kiện invoice.created.
+     */
     @Transactional
     public BillResponse createBill(Long landlordId, CreateBillRequest req) {
         BigDecimal room = req.getRoomAmount() != null ? req.getRoomAmount() : BigDecimal.ZERO;
@@ -186,6 +191,55 @@ public class BillingService {
     }
 
     @Transactional
+    public BillResponse updateBillAmounts(Long landlordId, Long billId, CreateBillRequest req) {
+        Bill bill = billRepository.findById(billId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + billId));
+        if (!bill.getLandlordId().equals(landlordId)) {
+            throw new BadRequestException("Bạn không có quyền chỉnh sửa hóa đơn này");
+        }
+        if ("PAID".equalsIgnoreCase(bill.getStatus())) {
+            throw new BadRequestException("Không thể chỉnh sửa hóa đơn đã thanh toán");
+        }
+
+        if (req.getRoomAmount() != null) bill.setRoomAmount(req.getRoomAmount().max(BigDecimal.ZERO));
+        if (req.getElectricityAmount() != null) bill.setElectricityAmount(req.getElectricityAmount().max(BigDecimal.ZERO));
+        if (req.getWaterAmount() != null) bill.setWaterAmount(req.getWaterAmount().max(BigDecimal.ZERO));
+        if (req.getGarbageAmount() != null) bill.setGarbageAmount(req.getGarbageAmount().max(BigDecimal.ZERO));
+        if (req.getWifiAmount() != null) bill.setWifiAmount(req.getWifiAmount().max(BigDecimal.ZERO));
+        if (req.getOtherAmount() != null) bill.setOtherAmount(req.getOtherAmount().max(BigDecimal.ZERO));
+        if (req.getOtherDescription() != null) bill.setOtherDescription(trimToNull(req.getOtherDescription()));
+        if (req.getDueDate() != null) bill.setDueDate(req.getDueDate());
+        if (req.getNote() != null) bill.setNote(trimToNull(req.getNote()));
+
+        BigDecimal total = bill.getRoomAmount()
+                .add(bill.getElectricityAmount())
+                .add(bill.getWaterAmount())
+                .add(bill.getGarbageAmount())
+                .add(bill.getWifiAmount())
+                .add(bill.getOtherAmount());
+        if (total.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Tổng tiền hóa đơn phải lớn hơn 0 đ");
+        }
+        bill.setTotalAmount(total);
+
+        // Nếu đang dùng VietQR tạo tự động (không phải ảnh QR tự tải Base64), cập nhật lại số tiền trên QR
+        String currentQr = bill.getQrImageUrl();
+        boolean isCustomDataUri = currentQr != null && currentQr.startsWith("data:");
+        if (!isCustomDataUri && bill.getBankName() != null && bill.getBankAccount() != null) {
+            String paymentCode = "BILL" + bill.getId();
+            bill.setQrImageUrl(buildVietQrUrl(bill.getBankName(), bill.getBankAccount(), total, paymentCode, bill.getBankOwner()));
+        }
+
+        Bill saved = billRepository.save(bill);
+        String paymentCode = "BILL" + bill.getId();
+        paymentTransactionRepository.findByVnpTxnRef(paymentCode).ifPresent(txn -> {
+            txn.setAmount(total);
+            paymentTransactionRepository.save(txn);
+        });
+        return BillResponse.fromEntity(saved);
+    }
+
+    @Transactional
     public BillResponse updateBillStatus(Long landlordId, Long billId, String status) {
         Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + billId));
@@ -288,7 +342,10 @@ public class BillingService {
     }
 
     /**
-     * Xử lý Webhook SePay bắn về khi người thuê chuyển khoản thanh toán hóa đơn
+     * Xử lý Webhook SePay bắn về khi người thuê chuyển khoản thanh toán hóa đơn (chế độ SEPAY_AUTO).
+     * Kiểm tra chữ ký API Key, bóc tách mã hóa đơn dạng BILL<id> từ nội dung chuyển khoản,
+     * đảm bảo Idempotency theo mã giao dịch SePay, cộng dồn tiền vào payment_transactions
+     * và tự động cập nhật trạng thái PAID (đủ) hoặc PARTIALLY_PAID (thanh toán một phần).
      */
     @Transactional
     public boolean handleSepayWebhook(SepayWebhookRequest webhook, String authHeader) {
