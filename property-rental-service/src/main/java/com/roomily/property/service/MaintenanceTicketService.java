@@ -108,7 +108,7 @@ public class MaintenanceTicketService {
                 "type", "TICKET_CREATED",
                 "referenceId", saved.getId()
         );
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, "ticket.created", event);
+        publishTicketEvent("ticket.created", event);
 
         log.info("Tenant #{} tạo ticket báo hỏng #{} [{}] cho phòng #{}", tenantUserId, saved.getId(), urgency, req.getRoomId());
 
@@ -194,7 +194,7 @@ public class MaintenanceTicketService {
                 "type", "TICKET_UPDATED",
                 "referenceId", ticket.getId()
         );
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, "ticket.updated", event);
+        publishTicketEvent("ticket.updated", event);
 
         log.info("Landlord #{} cập nhật ticket #{} → {}", landlordId, ticketId, newStatus);
         return enrichResponse(updated);
@@ -227,7 +227,7 @@ public class MaintenanceTicketService {
                 "type", "TICKET_CLOSED",
                 "referenceId", ticket.getId()
         );
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, "ticket.closed", event);
+        publishTicketEvent("ticket.closed", event);
 
         log.info("Tenant #{} xác nhận ticket #{} đã giải quyết → CLOSED", tenantUserId, ticketId);
         return enrichResponse(updated);
@@ -282,6 +282,14 @@ public class MaintenanceTicketService {
             log.warn("Không thể enrich thông tin phòng cho ticket #{}: {}", ticket.getId(), e.getMessage());
         }
         return response;
+    }
+
+    private void publishTicketEvent(String routingKey, Map<String, Object> event) {
+        try {
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, routingKey, event);
+        } catch (Exception ex) {
+            log.error("Không thể gửi RabbitMQ event [{}]: {}", routingKey, ex.getMessage());
+        }
     }
 
     private void validateStatusTransition(String current, String target) {

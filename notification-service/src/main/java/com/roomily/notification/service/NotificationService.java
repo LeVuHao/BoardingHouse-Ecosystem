@@ -46,6 +46,17 @@ public class NotificationService {
     }
 
     @Transactional
+    public int markAllAsRead(Long userId) {
+        List<Notification> unread = notificationRepository.findByUserIdAndIsReadFalseOrderByCreatedAtDesc(userId);
+        if (unread.isEmpty()) {
+            return 0;
+        }
+        unread.forEach(n -> n.setIsRead(true));
+        notificationRepository.saveAll(unread);
+        return unread.size();
+    }
+
+    @Transactional
     public Notification createNotification(Long userId, String title, String content, String type, Long referenceId) {
         Notification notification = Notification.builder()
                 .userId(userId)

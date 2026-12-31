@@ -40,4 +40,13 @@ public class NotificationController {
         Notification saved = notificationService.markAsRead(id, userId);
         return ResponseEntity.ok(ApiResponse.success(saved));
     }
+
+    @PutMapping("/read-all")
+    public ResponseEntity<ApiResponse<Map<String, Integer>>> markAllAsRead(
+            @RequestHeader("X-User-Id") Long userId) {
+        int updated = notificationService.markAllAsRead(userId);
+        Map<String, Integer> data = new HashMap<>();
+        data.put("updatedCount", updated);
+        return ResponseEntity.ok(ApiResponse.success(data));
+    }
 }
