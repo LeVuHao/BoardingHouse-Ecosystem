@@ -246,15 +246,22 @@ public class AdminService {
                     .emailVerified(true)
                     .build();
         } else {
+            if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+                throw new com.roomily.common.exception.BadRequestException("Không thể chuyển đổi tài khoản quản trị viên thành chủ trọ");
+            }
+            if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
+                throw new com.roomily.common.exception.BadRequestException("Tài khoản đang bị khóa, cần mở khóa trước khi duyệt nâng cấp");
+            }
             user.setRole("LANDLORD");
-            user.setStatus("ACTIVE");
             if (req.getPhoneNumber() != null && !req.getPhoneNumber().isBlank()) {
                 user.setPhoneNumber(req.getPhoneNumber());
             }
             if (req.getIdCardNumber() != null && !req.getIdCardNumber().isBlank()) {
                 user.setIdCardNumber(req.getIdCardNumber());
             }
-            if (req.getDesiredPassword() != null && !req.getDesiredPassword().isBlank()) {
+            // Không ghi đè mật khẩu của tài khoản đã tồn tại
+            if ((user.getPassword() == null || user.getPassword().isBlank())
+                    && req.getDesiredPassword() != null && !req.getDesiredPassword().isBlank()) {
                 user.setPassword(req.getDesiredPassword());
             }
         }
