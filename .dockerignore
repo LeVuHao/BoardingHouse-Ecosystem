@@ -1,0 +1,12 @@
+.git
+.gitignore
+.DS_Store
+.kilo
+.postman
+**/node_modules
+**/target
+frontend/dist
+mobile/.expo
+*.log
+*.docx
+*.md

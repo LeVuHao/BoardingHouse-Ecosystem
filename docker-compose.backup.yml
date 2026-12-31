@@ -1,0 +1,10 @@
+# Docker Compose override cho máy test dự phòng (không yêu cầu NGROK_AUTHTOKEN / NGROK_DOMAIN)
+# Cách chạy:
+#   docker compose -f docker-compose.yml -f docker-compose.backup.yml up -d --build
+# Kiểm tra stack:
+#   bash scripts/verify-stack.sh
+
+services:
+  ngrok:
+    profiles:
+      - tunnel
