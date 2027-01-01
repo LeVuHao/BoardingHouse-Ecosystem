@@ -11,7 +11,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Enabled-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Vercel](https://img.shields.io/badge/Vercel-Deployed-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
 
-> **Roomily (`BoardingHouse-Ecosystem`)** là nền tảng kết nối thuê phòng trọ, quản lý cư dân và tìm người ở ghép đa nền tảng (Web & Mobile) xây dựng theo **Kiến trúc hướng dịch vụ (SOA)** và **Microservices (Database-per-Service)**. Hệ thống kết hợp đồng bộ ba phong cách tích hợp dịch vụ gồm **RESTful API** qua **Spring Cloud Gateway**, **Web Service chuẩn SOAP/WSDL (`/ws/transactions.wsdl`)**, và **Event-Driven Architecture** qua **RabbitMQ (`roomily.events`)**; đồng thời giải quyết bài toán tương tranh chống Overbooking bằng **Redisson Distributed Lock** kết hợp `@Version` và đối soát thanh toán **VietQR SePay Webhook** bảo đảm tính **Idempotency**.
+> **Roomily (`BoardingHouse-Ecosystem`)** là nền tảng kết nối thuê phòng trọ, quản lý cư dân và tìm người ở ghép đa nền tảng (Web & Mobile) xây dựng theo **Kiến trúc hướng dịch vụ (SOA)** và **Microservices (Database-per-Service)**. Hệ thống kết hợp đồng bộ ba phong cách tích hợp dịch vụ gồm **RESTful API** qua **Spring Cloud Gateway**, **Web Service chuẩn SOAP/WSDL (`/ws/transactions.wsdl`)**, và **Event-Driven Architecture** qua **RabbitMQ (`roomily.events`)**; hỗ trợ đầy đủ 3 định dạng trao đổi dữ liệu (**JSON**, **XML**, **`text/plain`**), chuẩn hóa **`MessageCode` & HTTP Status Code (`200/201/400/401/403/404/409/500`)**; đồng thời giải quyết bài toán tương tranh chống Overbooking bằng **Redisson Distributed Lock** kết hợp `@Version` và đối soát thanh toán **VietQR SePay Webhook** bảo đảm tính **Idempotency**.
 
 ---
 
@@ -111,7 +111,7 @@ Tất cả **11 container** được điều phối đồng bộ trong `docker-c
 | **Property & Rental Service** | `/property-rental-service` | `8082` | `db_property_rental` | Spring Boot 3.2.3, JPA (`@Version`), Redisson 3.24.3, RabbitMQ |
 | **Billing & Payment Service** | `/billing-payment-service` | `8083` | `db_billing_payment` | Spring Boot 3.2.3, Spring-WS (SOAP/WSDL), SePay Webhook |
 | **Notification Service** | `/notification-service` | `8084` | `db_notification` | Spring Boot 3.2.3, Spring AMQP Consumer |
-| **Common Library** | `/common` | *JAR nội bộ* | *N/A* | `ApiResponse<T>`, `GlobalExceptionHandler`, Exceptions |
+| **Common Library** | `/common` | *JAR nội bộ* | *N/A* | `MessageCode`, `ApiResponse<T>`, `GlobalExceptionHandler`, `400/401/403/404/409 Exceptions` |
 | **MySQL / Redis / RabbitMQ** | Infrastructure containers | `3307`, `6379`, `5672/15672` | 4 schemas | MySQL 8.0, Redis 7 Alpine, RabbitMQ 3 Management |
 | **Web Frontend** | `/frontend` (`nginx:alpine`) | `5173` | *Browser Storage* | React 19.2.8, Vite 8.2.2, Leaflet 1.9.4, Recharts, Pure CSS Tokens |
 | **Public Tunnel** | `ngrok/ngrok:latest` | `4040` | *N/A* | Static HTTPS Tunnel trỏ tới `api-gateway:8080` |
@@ -158,10 +158,12 @@ try {
 * **Nhắn tin 1-1 & Đánh giá 5 sao:** Hỗ trợ trao đổi trực tiếp qua `ForumMessage`; chỉ cư dân đủ điều kiện cư trú mới được gửi đánh giá 5 sao.
 * **Báo cáo vi phạm & Phiếu báo hỏng:** Người dùng gửi tố cáo (`ReportModal`) để Admin xử lý; cư dân gửi phiếu báo hỏng thiết bị (`MaintenanceTicket`) kèm ảnh minh chứng và mức độ ưu tiên để chủ trọ tiếp nhận xử lý.
 
-### 4.5. Hóa Đơn, Thanh Toán SePay Webhook & Dịch Vụ SOAP/WSDL
-* **Lập hóa đơn bóc tách & Đa chế độ thu tiền:** Bóc tách tiền phòng, điện, nước, rác, Wi-Fi, phụ phí; hỗ trợ **2 chế độ**: `PERSONAL_QR` (chủ trọ tải ảnh QR cá nhân, người thuê gửi ảnh minh chứng chuyển sang `PENDING_CONFIRM` trước khi chủ trọ chốt `PAID`, kèm liên hệ Zalo và in biên lai khổ A4) và `SEPAY_AUTO` (sinh VietQR chuẩn `BILL<id>` tự động gạch nợ qua Webhook).
+### 4.5. Hóa Đơn, Thanh Toán SePay Webhook, Biên Lai `text/plain` & Dịch Vụ SOAP/WSDL
+* **Lập hóa đơn bóc tách, điều chỉnh phí & Đa chế độ thu tiền:** Bóc tách tiền phòng, điện, nước, rác, Wi-Fi, phụ phí; cho phép Chủ trọ điều chỉnh số tiền các khoản phí trước khi thanh toán (`PUT /api/v1/bills/{billId}`). Hỗ trợ **2 chế độ**: `PERSONAL_QR` (chủ trọ tải ảnh QR cá nhân, người thuê gửi ảnh minh chứng chuyển khoản sang `PENDING_CONFIRM` trước khi chủ trọ chốt `PAID`, kèm liên hệ Zalo và in biên lai khổ A4) và `SEPAY_AUTO` (sinh VietQR chuẩn `BILL<id>` tự động gạch nợ qua Webhook).
+* **Xuất biên lai văn bản thuần (`text/plain`) & Đa định dạng dữ liệu:** Endpoint `GET /api/v1/bills/{billId}/receipt-text` (`Content-Type: text/plain; charset=UTF-8`) kết xuất biên lai bóc tách dạng text thuần phục vụ lưu trữ/in nhanh, hoàn thiện bộ ba định dạng dữ liệu **JSON + XML + Text**.
 * **Idempotency & Thanh toán từng phần (`PARTIALLY_PAID`):** Webhook `/api/v1/payments/sepay-webhook` bóc tách `BILL(\d+)` bằng Regex, chống ghi nhận lặp qua `vnp_txn_ref` (`SEPAY_<id>`) và cộng dồn nhiều lần chuyển khoản trong `payment_transactions`.
-* **Dịch vụ Web chuẩn SOAP/WSDL (Contract-First):** Công bố hợp đồng WSDL 1.1 tại `/ws/transactions.wsdl` (`TransactionSoapEndpoint`, `transactions.xsd`, namespace `http://roomily.com/billing/soap`) phục vụ tra cứu trạng thái giao dịch chuẩn XML (`GetTransactionStatusRequest` / `GetTransactionStatusResponse`).
+* **Dịch vụ Web chuẩn SOAP/WSDL (Contract-First):** Công bố hợp đồng WSDL 1.1 tại `/ws/transactions.wsdl` (`TransactionSoapEndpoint` gọi qua `BillingService`, `transactions.xsd`, namespace `http://roomily.com/billing/soap`) phục vụ tra cứu trạng thái giao dịch chuẩn XML (`GetTransactionStatusRequest` / `GetTransactionStatusResponse`).
+* **Chuẩn hóa Message Code & HTTP Status Code:** Mọi REST API (và phản hồi lỗi ở API Gateway) đều trả về JSON thống nhất gồm `status`, `code` (`MessageCode`: `SUCCESS`, `CREATED`, `ERR_BAD_REQUEST`, `ERR_VALIDATION`, `ERR_UNAUTHORIZED`, `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_CONFLICT`, `ERR_INTERNAL_SERVER`), `success`, `message`, `data`, `timestamp` gắn với đúng mã HTTP tương ứng.
 
 ### 4.6. Kiến Trúc Hướng Sự Kiện (RabbitMQ)
 * **Topic Exchange:** `roomily.events` → **Queue:** `roomily.notifications.queue` (binding `*.#`).
@@ -200,8 +202,12 @@ Mọi truy vấn đi qua cổng **`8080`** (`api-gateway/src/main/resources/appl
 git clone https://github.com/LeVuHao/BoardingHouse-Ecosystem.git
 cd BoardingHouse-Ecosystem
 
-# Tùy chọn: cấu hình .env (NGROK_AUTHTOKEN, NGROK_DOMAIN, SEPAY_API_KEY)
+# Tùy chọn 1: Chạy đầy đủ 11 container kèm Ngrok static tunnel (cấu hình .env: NGROK_AUTHTOKEN, NGROK_DOMAIN, SEPAY_API_KEY)
 docker compose up -d --build
+
+# Tùy chọn 2: Máy test dự phòng không cần Ngrok token
+docker compose -f docker-compose.yml -f docker-compose.backup.yml up -d --build
+
 docker compose ps
 ```
 * **Web Frontend:** `http://localhost:5173`
@@ -221,18 +227,21 @@ docker compose ps
   ```
   Cập nhật IP LAN (`DEV_LAN_IP`) hoặc URL ngrok trong `mobile/src/constants/config.js` (hoặc chỉnh trực tiếp trên màn hình đăng nhập Expo Go).
 
-### 7.3. Kiểm thử hệ thống (Smoke Test, Postman & Concurrency)
+### 7.3. Kiểm thử hệ thống (Unit Tests, Smoke Test, Postman & Concurrency)
 ```powershell
-# 1. Kiểm tra trạng thái container và endpoint chính
+# 1. Chạy toàn bộ Maven Unit Tests (20 test cases JUnit 5 trên auth, billing, notification)
+mvn test -B
+
+# 2. Kiểm tra trạng thái container và endpoint chính
 .\scripts\verify-stack.ps1
 
-# 2. Kiểm thử tranh chấp đồng thời (Redisson Distributed Lock)
+# 3. Kiểm thử tranh chấp đồng thời (Redisson Distributed Lock)
 $env:GATEWAY_URL = "http://localhost:8080"
 $env:REQUEST_IDS = "1,2,3"
 $env:EXPECTED_APPROVED = "1"
 node scripts/demo-race-condition.js
 ```
-* Bộ định nghĩa Postman nằm trong thư mục `postman/` (`collections/Roomily`, `collections/Roomily-Notification`, `environments/Roomily Local.environment.yaml`).
+* Bộ Postman kiểm thử đầy đủ REST (JSON), `receipt-text` (`text/plain`), SePay Webhook và SOAP/WSDL nằm tại [postman/Roomily.postman_collection.json](postman/Roomily.postman_collection.json) (cùng định nghĩa chi tiết trong `postman/collections/` và `postman/environments/Roomily Local.environment.yaml`).
 
 ---
 
@@ -242,7 +251,8 @@ node scripts/demo-race-condition.js
 BoardingHouse-Ecosystem/
 ├── pom.xml                      # Root POM quản lý 7 module Java (Java 17, Spring Boot 3.2.3)
 ├── docker-compose.yml           # Điều phối 11 containers (MySQL, Redis, RabbitMQ, 6 Java, Nginx, ngrok)
-├── common/                      # Thư viện dùng chung (ApiResponse, Exceptions, GlobalExceptionHandler)
+├── docker-compose.backup.yml    # Override tắt profile ngrok cho máy test dự phòng
+├── common/                      # Thư viện dùng chung (MessageCode, ApiResponse, 400/401/403/404/409 Exceptions, GlobalExceptionHandler)
 ├── eureka-server/               # Netflix Eureka Service Discovery (:8761)
 ├── api-gateway/                 # Spring Cloud Gateway WebFlux (:8080) & AuthenticationFilter
 ├── auth-service/                # Định danh, JWT, OAuth2, OTP, Nâng cấp Chủ trọ, AuditLog (:8081)
