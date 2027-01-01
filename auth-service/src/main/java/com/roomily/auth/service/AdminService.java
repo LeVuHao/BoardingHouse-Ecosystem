@@ -6,6 +6,9 @@ import com.roomily.auth.entity.LandlordRegistrationRequest;
 import com.roomily.auth.entity.User;
 import com.roomily.auth.repository.UserRepository;
 import com.roomily.common.dto.ApiResponse;
+import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ConflictException;
+import com.roomily.common.exception.ForbiddenException;
 import com.roomily.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +27,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Dịch vụ nghiệp vụ quản trị trong Auth Service: thống kê tăng trưởng đa dịch vụ qua Feign,
+ * quản lý trạng thái tài khoản và xử lý phê duyệt/từ chối đơn nâng cấp Chủ trọ.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -137,6 +144,19 @@ public class AdminService {
         return stats;
     }
 
+    /**
+     * Truy vấn danh sách thông tin tóm tắt người dùng theo tập ID (dùng cho giao tiếp OpenFeign nội bộ).
+     */
+    @Transactional(readOnly = true)
+    public List<com.roomily.auth.dto.response.UserSummaryResponse> getUsersByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findAllById(ids).stream()
+                .map(com.roomily.auth.dto.response.UserSummaryResponse::fromEntity)
+                .toList();
+    }
+
     private long toLong(Object val) {
         if (val instanceof Number n) return n.longValue();
         try {
@@ -160,7 +180,7 @@ public class AdminService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với id: " + userId));
         if ("ADMIN".equalsIgnoreCase(user.getRole())) {
-            throw new com.roomily.common.exception.BadRequestException("Không thể khóa tài khoản quản trị viên");
+            throw new ForbiddenException("Không thể khóa tài khoản quản trị viên");
         }
         user.setStatus("SUSPENDED");
         return UserResponse.fromEntity(userRepository.save(user));
@@ -177,7 +197,7 @@ public class AdminService {
     @Transactional
     public UserResponse createLandlordDirectly(com.roomily.auth.dto.request.AdminCreateLandlordRequest req, String adminEmail) {
         if (userRepository.existsByEmail(req.getEmail())) {
-            throw new com.roomily.common.exception.BadRequestException("Email này đã tồn tại trong hệ thống");
+            throw new ConflictException("Email này đã tồn tại trong hệ thống");
         }
 
         User user = User.builder()
@@ -228,7 +248,7 @@ public class AdminService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đăng ký id: " + requestId));
 
         if ("APPROVED".equalsIgnoreCase(req.getStatus())) {
-            throw new com.roomily.common.exception.BadRequestException("Đơn đăng ký này đã được duyệt trước đó");
+            throw new ConflictException("Đơn đăng ký này đã được duyệt trước đó");
         }
 
         // Tạo hoặc cập nhật User thành LANDLORD
@@ -247,10 +267,10 @@ public class AdminService {
                     .build();
         } else {
             if ("ADMIN".equalsIgnoreCase(user.getRole())) {
-                throw new com.roomily.common.exception.BadRequestException("Không thể chuyển đổi tài khoản quản trị viên thành chủ trọ");
+                throw new ForbiddenException("Không thể chuyển đổi tài khoản quản trị viên thành chủ trọ");
             }
             if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
-                throw new com.roomily.common.exception.BadRequestException("Tài khoản đang bị khóa, cần mở khóa trước khi duyệt nâng cấp");
+                throw new ConflictException("Tài khoản đang bị khóa, cần mở khóa trước khi duyệt nâng cấp");
             }
             user.setRole("LANDLORD");
             if (req.getPhoneNumber() != null && !req.getPhoneNumber().isBlank()) {
@@ -281,7 +301,7 @@ public class AdminService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đăng ký id: " + requestId));
 
         if ("APPROVED".equalsIgnoreCase(req.getStatus())) {
-            throw new com.roomily.common.exception.BadRequestException("Không thể từ chối đơn đăng ký đã được phê duyệt");
+            throw new ConflictException("Không thể từ chối đơn đăng ký đã được phê duyệt");
         }
 
         req.setStatus("REJECTED");

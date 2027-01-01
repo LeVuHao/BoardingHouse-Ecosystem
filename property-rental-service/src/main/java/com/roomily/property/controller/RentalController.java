@@ -21,6 +21,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Controller xử lý luồng thuê phòng, đăng bài tìm người ở ghép và duyệt yêu cầu ở ghép (Redisson Lock).
+ */
 @RestController
 @RequestMapping("/api/v1/rental")
 @RequiredArgsConstructor

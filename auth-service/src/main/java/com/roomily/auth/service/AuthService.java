@@ -14,7 +14,10 @@ import com.roomily.auth.repository.UserRepository;
 import com.roomily.auth.repository.VerificationCodeRepository;
 import com.roomily.auth.security.JwtUtil;
 import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ConflictException;
+import com.roomily.common.exception.ForbiddenException;
 import com.roomily.common.exception.ResourceNotFoundException;
+import com.roomily.common.exception.UnauthorizedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,6 +30,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Dịch vụ cốt lõi xử lý đăng ký, xác thực mật khẩu BCrypt / Google OAuth2, sinh JWT,
+ * khôi phục mật khẩu OTP và đối soát kích hoạt Chủ trọ tự động qua SePay Webhook (Idempotency).
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -56,13 +63,13 @@ public class AuthService {
         if (userExists) {
             User existing = userRepository.findByEmail(req.getEmail().trim().toLowerCase()).orElse(null);
             if (existing != null && "LANDLORD".equalsIgnoreCase(existing.getRole())) {
-                throw new BadRequestException("Email này đã có tài khoản chủ trọ trong hệ thống");
+                throw new ConflictException("Email này đã có tài khoản chủ trọ trong hệ thống");
             }
             if (existing != null && "ADMIN".equalsIgnoreCase(existing.getRole())) {
-                throw new BadRequestException("Không thể tạo đơn đăng ký chủ trọ cho tài khoản quản trị viên");
+                throw new ForbiddenException("Không thể tạo đơn đăng ký chủ trọ cho tài khoản quản trị viên");
             }
             if (existing != null && "SUSPENDED".equalsIgnoreCase(existing.getStatus())) {
-                throw new BadRequestException("Tài khoản đang bị khóa, vui lòng liên hệ quản trị viên");
+                throw new ForbiddenException("Tài khoản đang bị khóa, vui lòng liên hệ quản trị viên");
             }
         } else {
             if (req.getDesiredPassword() == null || req.getDesiredPassword().trim().length() < 6) {
@@ -262,7 +269,7 @@ public class AuthService {
     @Transactional
     public UserResponse register(RegisterRequest req) {
         if (userRepository.existsByEmail(req.getEmail())) {
-            throw new BadRequestException("Email đã được sử dụng");
+            throw new ConflictException("Email đã được sử dụng");
         }
 
         User user = User.builder()
@@ -281,7 +288,7 @@ public class AuthService {
     @Transactional
     public UserResponse registerLandlord(LandlordRegisterRequest req) {
         if (userRepository.existsByEmail(req.getEmail())) {
-            throw new BadRequestException("Email đã được sử dụng");
+            throw new ConflictException("Email đã được sử dụng");
         }
 
         User user = User.builder()
@@ -300,18 +307,18 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest req) {
         User user = userRepository.findByEmail(req.getEmail())
-                .orElseThrow(() -> new BadRequestException("Email hoặc mật khẩu không chính xác"));
+                .orElseThrow(() -> new UnauthorizedException("Email hoặc mật khẩu không chính xác"));
 
         if ("GOOGLE".equalsIgnoreCase(user.getProvider()) || user.getPassword() == null) {
             throw new BadRequestException("Tài khoản này đăng nhập bằng Google, vui lòng dùng 'Tiếp tục với Google'");
         }
 
         if (!passwordEncoder.matches(req.getPassword(), user.getPassword())) {
-            throw new BadRequestException("Email hoặc mật khẩu không chính xác");
+            throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
         }
 
         if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
-            throw new BadRequestException("Tài khoản của bạn đã bị khóa do vi phạm quy định");
+            throw new ForbiddenException("Tài khoản của bạn đã bị khóa do vi phạm quy định");
         }
 
         return buildAuthResponse(user);
@@ -372,7 +379,7 @@ public class AuthService {
 
     private AuthResponse buildAuthResponse(User user) {
         if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
-            throw new BadRequestException("Tài khoản của bạn đã bị khóa do vi phạm quy định");
+            throw new ForbiddenException("Tài khoản của bạn đã bị khóa do vi phạm quy định");
         }
         String token = jwtUtil.generateToken(user.getId(), user.getEmail(), user.getRole(), user.getFullName());
         return AuthResponse.builder()
@@ -483,7 +490,7 @@ public class AuthService {
     public UserResponse getUserInfo(Long requesterId, Long targetId, String requesterRole) {
         boolean privileged = "LANDLORD".equalsIgnoreCase(requesterRole) || "ADMIN".equalsIgnoreCase(requesterRole);
         if (!privileged && !targetId.equals(requesterId)) {
-            throw new BadRequestException("Bạn không có quyền xem thông tin người dùng khác");
+            throw new ForbiddenException("Bạn không có quyền xem thông tin người dùng khác");
         }
         User user = userRepository.findById(targetId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));

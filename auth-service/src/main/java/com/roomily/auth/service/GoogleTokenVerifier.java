@@ -22,6 +22,9 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Thành phần xác thực Google ID Token thông qua Google TokenInfo API cho luồng đăng nhập OAuth2.
+ */
 @Component
 public class GoogleTokenVerifier {
 

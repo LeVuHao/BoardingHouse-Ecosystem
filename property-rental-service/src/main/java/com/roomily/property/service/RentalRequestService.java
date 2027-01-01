@@ -1,6 +1,8 @@
 package com.roomily.property.service;
 
 import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ConflictException;
+import com.roomily.common.exception.ForbiddenException;
 import com.roomily.common.exception.ResourceNotFoundException;
 import com.roomily.property.config.RabbitMQConfig;
 import com.roomily.property.dto.request.CreateRentalRequestDto;
@@ -32,6 +34,10 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ xử lý yêu cầu thuê phòng, tự động sinh hợp đồng và khóa phân tán Redisson
+ * chống tranh chấp chỗ ở (Race Condition / Overbooking).
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -222,7 +228,7 @@ public class RentalRequestService {
         boolean isAuthorized = (room.getProperty() != null && room.getProperty().getLandlordId().equals(landlordUserId))
                 || (req.getLandlordId() != null && req.getLandlordId().equals(landlordUserId));
         if (!isAuthorized) {
-            throw new BadRequestException("Bạn không có quyền duyệt yêu cầu của phòng này");
+            throw new ForbiddenException("Bạn không có quyền duyệt yêu cầu của phòng này");
         }
 
         boolean isRoommateReq = (req.getNote() != null && req.getNote().contains("XIN Ở GHÉP"))
@@ -241,7 +247,7 @@ public class RentalRequestService {
             } else {
                 req.setStatus("REJECTED");
                 rentalRequestRepository.save(req);
-                throw new BadRequestException("Phòng đã hết chỗ trống");
+                throw new ConflictException("Phòng đã hết chỗ trống");
             }
         }
 
@@ -341,9 +347,6 @@ public class RentalRequestService {
         response.put("message", isRoommateReq
                 ? "Đã duyệt yêu cầu ở ghép thành công! Người ở ghép đã được kích hoạt làm cư dân chính thức của phòng."
                 : "Đã duyệt thành công yêu cầu thuê phòng và kích hoạt hợp đồng");
-        response.put("contractId", savedContract.getId());
-        response.put("tenantId", tenant.getId());
-        response.put("message", "Đã duyệt thành công yêu cầu thuê phòng và kích hoạt hợp đồng");
         return response;
     }
 
@@ -358,7 +361,7 @@ public class RentalRequestService {
         boolean isAuthorized = (room.getProperty() != null && room.getProperty().getLandlordId().equals(landlordUserId))
                 || (req.getLandlordId() != null && req.getLandlordId().equals(landlordUserId));
         if (!isAuthorized) {
-            throw new BadRequestException("Bạn không có quyền từ chối yêu cầu của phòng này");
+            throw new ForbiddenException("Bạn không có quyền từ chối yêu cầu của phòng này");
         }
 
         req.setStatus("REJECTED");

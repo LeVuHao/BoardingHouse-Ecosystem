@@ -14,7 +14,7 @@
     <artifactId>billing-payment-service</artifactId>
     <version>1.0.0</version>
     <name>billing-payment-service</name>
-    <description>Billing, Invoicing, VNPay Sandbox Payment Gateway and SOAP Web Service</description>
+    <description>Billing, Invoicing, SePay VietQR Payment Gateway and SOAP Web Service</description>
 
     <dependencies>
         <dependency>

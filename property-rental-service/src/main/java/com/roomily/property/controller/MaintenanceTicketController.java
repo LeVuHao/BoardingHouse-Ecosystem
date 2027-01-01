@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Controller quản lý phiếu báo hỏng sự cố thiết bị phòng trọ giữa cư dân và chủ trọ.
+ */
 @RestController
 @RequestMapping("/api/v1/maintenance-tickets")
 @RequiredArgsConstructor

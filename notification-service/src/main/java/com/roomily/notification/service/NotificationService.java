@@ -1,6 +1,6 @@
 package com.roomily.notification.service;
 
-import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ForbiddenException;
 import com.roomily.common.exception.ResourceNotFoundException;
 import com.roomily.notification.entity.Notification;
 import com.roomily.notification.repository.NotificationRepository;
@@ -13,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Dịch vụ quản lý, truy vấn và cập nhật trạng thái thông báo người dùng.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -38,7 +41,7 @@ public class NotificationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông báo"));
 
         if (!notification.getUserId().equals(userId)) {
-            throw new BadRequestException("Bạn không có quyền thực hiện hành động này");
+            throw new ForbiddenException("Bạn không có quyền thực hiện hành động này");
         }
 
         notification.setIsRead(true);

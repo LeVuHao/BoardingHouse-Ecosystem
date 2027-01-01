@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Controller quản trị danh mục tiện ích phòng trọ chuẩn (chỉ dành cho ADMIN).
+ */
 @RestController
 @RequestMapping("/api/v1/admin/amenities")
 @RequiredArgsConstructor

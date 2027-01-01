@@ -15,6 +15,9 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Controller quản trị khu trọ (xem danh sách, chi tiết, ẩn/hiện, xóa mềm) dành cho ADMIN.
+ */
 @RestController
 @RequestMapping("/api/v1/admin/properties")
 @RequiredArgsConstructor

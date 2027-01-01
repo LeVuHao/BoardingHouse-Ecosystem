@@ -20,6 +20,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ nhắn tin trao đổi trực tiếp giữa người thuê và chủ bài đăng trên diễn đàn, kèm phát sự kiện RabbitMQ.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

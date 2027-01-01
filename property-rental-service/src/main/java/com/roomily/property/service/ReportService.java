@@ -2,6 +2,7 @@ package com.roomily.property.service;
 
 import com.roomily.common.dto.ApiResponse;
 import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ConflictException;
 import com.roomily.common.exception.ResourceNotFoundException;
 import com.roomily.property.client.AuthClient;
 import com.roomily.property.dto.request.CreateReportRequest;
@@ -26,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/**
+ * Dịch vụ tiếp nhận và xử lý báo cáo vi phạm (phòng trọ, bài đăng diễn đàn) từ cư dân và quản trị viên.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -83,7 +87,7 @@ public class ReportService {
         boolean alreadyReported = reportRepository.existsByReporterIdAndTargetTypeAndTargetIdAndStatus(
                 reporterId, targetType, targetId, "PENDING");
         if (alreadyReported) {
-            throw new BadRequestException("Bạn đã gửi báo cáo cho nội dung này và đang chờ duyệt. Vui lòng không gửi lặp lại.");
+            throw new ConflictException("Bạn đã gửi báo cáo cho nội dung này và đang chờ duyệt. Vui lòng không gửi lặp lại.");
         }
 
         // Tra cứu tên người báo cáo và tên chủ trọ nếu chưa có

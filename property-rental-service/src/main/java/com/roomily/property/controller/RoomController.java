@@ -21,6 +21,9 @@ import org.springframework.web.multipart.MultipartFile;
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Controller quản lý phòng trọ (thêm, sửa, xóa, tải ảnh) và tìm kiếm danh sách phòng công khai.
+ */
 @RestController
 @RequestMapping("/api/v1/rooms")
 @RequiredArgsConstructor
@@ -44,7 +47,7 @@ public class RoomController {
                 .body(ApiResponse.success("Tạo phòng trọ mới thành công", res));
     }
 
-    // [HUY] Cập nhật thông tin phòng
+    /** Cập nhật thông tin phòng trọ */
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<RoomResponse>> updateRoom(
             @RequestHeader("X-User-Id") Long landlordId,
@@ -60,7 +63,7 @@ public class RoomController {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật phòng thành công", res));
     }
 
-    // [HUY] Xóa phòng
+    /** Xóa phòng trọ */
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteRoom(
             @RequestHeader("X-User-Id") Long landlordId,
@@ -75,7 +78,7 @@ public class RoomController {
         return ResponseEntity.ok(ApiResponse.success("Xóa phòng thành công", null));
     }
 
-    // [HUY] Thêm ảnh cho phòng
+    /** Thêm danh sách URL ảnh cho phòng trọ */
     @PostMapping("/{id}/images")
     public ResponseEntity<ApiResponse<List<String>>> addRoomImages(
             @RequestHeader("X-User-Id") Long landlordId,
@@ -85,7 +88,7 @@ public class RoomController {
         return ResponseEntity.ok(ApiResponse.success("Thêm ảnh phòng thành công", images));
     }
 
-    // [HUY] Tải file ảnh trực tiếp cho phòng
+    /** Tải tệp ảnh trực tiếp lên hệ thống cho phòng trọ */
     @PostMapping(value = "/{id}/upload-images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<List<String>>> uploadRoomImages(
             @RequestHeader("X-User-Id") Long landlordId,

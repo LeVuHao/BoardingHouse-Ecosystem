@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/**
+ * Controller tiếp nhận và xử lý khiếu nại / báo cáo vi phạm (cảnh cáo, ẩn bài, khóa tài khoản) dành cho ADMIN.
+ */
 @RestController
 @RequestMapping("/api/v1/admin/reports")
 @RequiredArgsConstructor

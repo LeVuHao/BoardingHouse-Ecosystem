@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/**
+ * Controller kiểm duyệt bài đăng diễn đàn (duyệt, từ chối, xóa) và thống kê bài đăng cho ADMIN.
+ */
 @RestController
 @RequestMapping("/api/v1/admin/forum/posts")
 @RequiredArgsConstructor

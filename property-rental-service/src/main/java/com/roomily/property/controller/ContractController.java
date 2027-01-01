@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Controller cung cấp API quản lý hợp đồng thuê phòng và chấm dứt hợp đồng (thanh lý).
+ */
 @RestController
 @RequestMapping("/api/v1/contracts")
 @RequiredArgsConstructor
@@ -16,7 +19,7 @@ public class ContractController {
 
     private final ContractService contractService;
 
-    // [HUY] User xem hợp đồng của mình
+    /** Cư dân xem danh sách hợp đồng thuê của bản thân */
     @GetMapping("/my")
     public ResponseEntity<ApiResponse<List<ContractResponse>>> getMyContracts(
             @RequestHeader("X-User-Id") Long userId) {
@@ -24,7 +27,7 @@ public class ContractController {
         return ResponseEntity.ok(ApiResponse.success(list));
     }
 
-    // [HUY] Landlord xem hợp đồng của phòng mình quản lý
+    /** Chủ trọ xem danh sách hợp đồng của các phòng mình quản lý */
     @GetMapping("/landlord")
     public ResponseEntity<ApiResponse<List<ContractResponse>>> getLandlordContracts(
             @RequestHeader("X-User-Id") Long landlordId) {

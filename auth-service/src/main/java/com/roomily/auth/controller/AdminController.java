@@ -6,7 +6,7 @@ import com.roomily.auth.service.AuditLogService;
 import com.roomily.auth.service.AdminService;
 import com.roomily.common.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
-import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ForbiddenException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -19,6 +19,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Controller quản trị hệ thống (ADMIN) trong Auth Service:
+ * thống kê người dùng, khóa/mở khóa tài khoản, phê duyệt đơn chủ trọ và tra cứu nhật ký hoạt động.
+ */
 @RestController
 @RequestMapping("/api/v1/auth/admin")
 @RequiredArgsConstructor
@@ -127,7 +131,7 @@ public class AdminController {
 
     private void requireAdmin(String role) {
         if (!"ADMIN".equalsIgnoreCase(role)) {
-            throw new BadRequestException("Bạn không có quyền thực hiện hành động này");
+            throw new ForbiddenException("Bạn không có quyền thực hiện hành động này");
         }
     }
 }

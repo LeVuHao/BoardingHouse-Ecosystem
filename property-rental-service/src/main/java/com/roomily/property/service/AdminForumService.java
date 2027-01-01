@@ -16,6 +16,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Dịch vụ nghiệp vụ kiểm duyệt, thống kê và gỡ bỏ bài đăng diễn đàn dành cho Admin.
+ */
 @Service
 @RequiredArgsConstructor
 public class AdminForumService {

@@ -25,6 +25,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 
+/**
+ * Controller xử lý xác thực người dùng (đăng ký, đăng nhập JWT/Google OAuth2, quên mật khẩu OTP),
+ * hồ sơ cá nhân và luồng đăng ký/nâng cấp Chủ trọ qua SePay VietQR Webhook.
+ */
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor

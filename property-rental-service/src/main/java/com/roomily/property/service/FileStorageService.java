@@ -16,6 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Dịch vụ lưu trữ tệp hình ảnh phòng trọ/bài đăng cục bộ và cung cấp URL truy cập qua Gateway.
+ */
 @Slf4j
 @Service
 public class FileStorageService {

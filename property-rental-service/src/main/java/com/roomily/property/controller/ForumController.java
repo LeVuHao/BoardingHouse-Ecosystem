@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Controller diễn đàn phòng trọ & ở ghép: đăng/đóng bài viết, nhắn tin trao đổi, và bật/tắt nhu cầu ở ghép.
+ */
 @RestController
 @RequestMapping("/api/v1/rental/forum")
 @RequiredArgsConstructor

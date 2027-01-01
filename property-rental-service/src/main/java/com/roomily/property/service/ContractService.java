@@ -23,6 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ quản lý hợp đồng thuê phòng (xem, thanh lý, đồng bộ số chỗ trống phòng và bài đăng ở ghép).
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -36,7 +39,7 @@ public class ContractService {
     private final AuthClient authClient;
 
     /**
-     * [HUY] User xem hợp đồng / trọ của mình
+     * Cư dân xem danh sách hợp đồng thuê của bản thân
      */
     public List<ContractResponse> getMyContracts(Long userId) {
         return contractRepository.findByTenantId(userId).stream()
@@ -45,7 +48,7 @@ public class ContractService {
     }
 
     /**
-     * [HUY] Landlord xem hợp đồng thuộc khu trọ của mình
+     * Chủ trọ xem danh sách hợp đồng thuộc khu trọ mình quản lý
      */
     public List<ContractResponse> getLandlordContracts(Long landlordId) {
         return contractRepository.findByLandlordId(landlordId).stream()

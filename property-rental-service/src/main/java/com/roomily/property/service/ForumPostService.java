@@ -22,6 +22,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ đăng bài, lọc, đóng bài và cập nhật trạng thái thuê/ở ghép trên diễn đàn.
+ */
 @Service
 @RequiredArgsConstructor
 public class ForumPostService {

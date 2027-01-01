@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Dịch vụ quản lý danh mục tiện ích chuẩn (CRUD) cho phòng trọ và tìm kiếm công khai.
+ */
 @Service
 @RequiredArgsConstructor
 public class AmenityService {

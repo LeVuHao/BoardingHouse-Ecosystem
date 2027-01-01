@@ -14,6 +14,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Dịch vụ quản lý bài đăng tìm bạn ở ghép của cư dân và tra cứu theo khu vực/trạng thái.
+ */
 @Service
 @RequiredArgsConstructor
 public class RoommatePostService {

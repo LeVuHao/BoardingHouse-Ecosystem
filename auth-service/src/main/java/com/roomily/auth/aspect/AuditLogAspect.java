@@ -15,6 +15,9 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * Aspect (Spring AOP) tự động ghi nhật ký kiểm toán cho các thao tác quản trị quan trọng trong Auth Service.
+ */
 @Aspect
 @Component
 @Slf4j

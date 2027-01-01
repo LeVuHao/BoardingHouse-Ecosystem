@@ -10,6 +10,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Controller tiếp nhận báo cáo vi phạm (phòng trọ, bài đăng diễn đàn) từ người dùng.
+ */
 @RestController
 @RequestMapping("/api/v1/reports")
 @RequiredArgsConstructor

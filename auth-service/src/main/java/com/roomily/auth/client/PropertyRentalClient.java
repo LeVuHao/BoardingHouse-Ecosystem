@@ -6,6 +6,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 import java.util.Map;
 
+/**
+ * Feign Client gọi sang PROPERTY-RENTAL-SERVICE để lấy số liệu thống kê khu trọ, phòng trọ và hợp đồng phục vụ Dashboard Admin.
+ */
 @FeignClient(name = "PROPERTY-RENTAL-SERVICE")
 public interface PropertyRentalClient {
 

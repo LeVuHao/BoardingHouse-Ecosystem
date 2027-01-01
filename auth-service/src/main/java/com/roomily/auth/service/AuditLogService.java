@@ -22,6 +22,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ ghi và tìm kiếm nhật ký kiểm toán thao tác quản trị (Audit Logs) lưu tại db_auth.
+ */
 @Service
 @RequiredArgsConstructor
 public class AuditLogService {

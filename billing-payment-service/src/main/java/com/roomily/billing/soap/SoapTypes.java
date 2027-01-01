@@ -6,6 +6,9 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 
+/**
+ * Tập hợp các lớp Request/Response ánh xạ JAXB chuẩn XML theo schema transactions.xsd cho dịch vụ SOAP.
+ */
 public class SoapTypes {
 
     @XmlAccessorType(XmlAccessType.FIELD)

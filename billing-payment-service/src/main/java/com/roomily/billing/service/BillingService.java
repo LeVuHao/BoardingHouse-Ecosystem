@@ -10,6 +10,8 @@ import com.roomily.billing.entity.PaymentTransaction;
 import com.roomily.billing.repository.BillRepository;
 import com.roomily.billing.repository.PaymentTransactionRepository;
 import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ConflictException;
+import com.roomily.common.exception.ForbiddenException;
 import com.roomily.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +30,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ nghiệp vụ hóa đơn, thanh toán VietQR/SePay Webhook (Idempotency),
+ * xuất biên lai văn bản thuần (text/plain) và tra cứu giao dịch cho SOAP Endpoint.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -165,10 +171,10 @@ public class BillingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + billId));
 
         if (!bill.getTenantId().equals(tenantId)) {
-            throw new BadRequestException("Bạn không có quyền gửi yêu cầu xác nhận cho hóa đơn này");
+            throw new ForbiddenException("Bạn không có quyền gửi yêu cầu xác nhận cho hóa đơn này");
         }
         if ("PAID".equalsIgnoreCase(bill.getStatus())) {
-            throw new BadRequestException("Hóa đơn này đã được xác nhận thanh toán trước đó");
+            throw new ConflictException("Hóa đơn này đã được xác nhận thanh toán trước đó");
         }
 
         bill.setStatus("PENDING_CONFIRM");
@@ -195,10 +201,10 @@ public class BillingService {
         Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + billId));
         if (!bill.getLandlordId().equals(landlordId)) {
-            throw new BadRequestException("Bạn không có quyền chỉnh sửa hóa đơn này");
+            throw new ForbiddenException("Bạn không có quyền chỉnh sửa hóa đơn này");
         }
         if ("PAID".equalsIgnoreCase(bill.getStatus())) {
-            throw new BadRequestException("Không thể chỉnh sửa hóa đơn đã thanh toán");
+            throw new ConflictException("Không thể chỉnh sửa hóa đơn đã thanh toán");
         }
 
         if (req.getRoomAmount() != null) bill.setRoomAmount(req.getRoomAmount().max(BigDecimal.ZERO));
@@ -244,7 +250,7 @@ public class BillingService {
         Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + billId));
         if (!bill.getLandlordId().equals(landlordId)) {
-            throw new BadRequestException("Bạn không có quyền cập nhật hóa đơn này");
+            throw new ForbiddenException("Bạn không có quyền cập nhật hóa đơn này");
         }
         String normalizedStatus = status.toUpperCase();
         String previousStatus = bill.getStatus();
@@ -284,7 +290,7 @@ public class BillingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + billId));
 
         if (!bill.getTenantId().equals(userId)) {
-            throw new BadRequestException("Bạn không có quyền truy cập thanh toán hóa đơn này");
+            throw new ForbiddenException("Bạn không có quyền truy cập thanh toán hóa đơn này");
         }
 
         String mode = bill.getPaymentMode() != null ? bill.getPaymentMode() : "PERSONAL_QR";
@@ -442,6 +448,66 @@ public class BillingService {
         }
 
         return true;
+    }
+
+    /**
+     * Tra cứu thông tin giao dịch thanh toán theo mã tham chiếu vnpTxnRef (phục vụ SOAP Endpoint).
+     */
+    @Transactional(readOnly = true)
+    public Optional<PaymentTransaction> findTransactionByVnpTxnRef(String vnpTxnRef) {
+        if (vnpTxnRef == null || vnpTxnRef.isBlank()) {
+            return Optional.empty();
+        }
+        return paymentTransactionRepository.findByVnpTxnRef(vnpTxnRef.trim());
+    }
+
+    /**
+     * Kết xuất nội dung biên lai / hóa đơn dạng văn bản thuần (text/plain; charset=UTF-8)
+     * phục vụ lưu trữ, in nhanh hoặc đối soát giữa người thuê và chủ trọ.
+     */
+    @Transactional(readOnly = true)
+    public String generateBillReceiptText(Long requesterId, String requesterRole, Long billId) {
+        Bill bill = billRepository.findById(billId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + billId));
+
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(requesterRole);
+        boolean isOwner = bill.getTenantId().equals(requesterId) || bill.getLandlordId().equals(requesterId);
+        if (!isAdmin && !isOwner) {
+            throw new ForbiddenException("Bạn không có quyền xuất biên lai của hóa đơn này");
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("====================================================\n");
+        sb.append("          BIEN LAI HOA DON PHONG TRO ROOMILY        \n");
+        sb.append("====================================================\n");
+        sb.append("Ma hoa don      : #HDN-").append(bill.getId()).append("\n");
+        sb.append("Ma doi soat     : BILL").append(bill.getId()).append("\n");
+        sb.append("Ky thanh toan   : ").append(bill.getMonthYear()).append("\n");
+        sb.append("Ma hop dong     : #").append(bill.getContractId()).append(" | Ma phong: #").append(bill.getRoomId()).append("\n");
+        sb.append("Trang thai      : ").append(bill.getStatus()).append("\n");
+        sb.append("Che do thanh toan: ").append(bill.getPaymentMode()).append("\n");
+        sb.append("Ngay phat hanh  : ").append(bill.getIssueDate()).append("\n");
+        sb.append("Han thanh toan  : ").append(bill.getDueDate()).append("\n");
+        sb.append("----------------------------------------------------\n");
+        sb.append("CHI TIET KHOAN PHI (VND)\n");
+        sb.append(" - Tien phong   : ").append(bill.getRoomAmount()).append("\n");
+        sb.append(" - Tien dien    : ").append(bill.getElectricityAmount()).append("\n");
+        sb.append(" - Tien nuoc    : ").append(bill.getWaterAmount()).append("\n");
+        sb.append(" - Tien rac     : ").append(bill.getGarbageAmount()).append("\n");
+        sb.append(" - Tien wifi    : ").append(bill.getWifiAmount()).append("\n");
+        sb.append(" - Phu phi khac : ").append(bill.getOtherAmount());
+        if (bill.getOtherDescription() != null) {
+            sb.append(" (").append(bill.getOtherDescription()).append(")");
+        }
+        sb.append("\n");
+        sb.append("----------------------------------------------------\n");
+        sb.append("TONG CONG       : ").append(bill.getTotalAmount()).append(" VND\n");
+        if (bill.getBankName() != null || bill.getBankAccount() != null) {
+            sb.append("Ngan hang       : ").append(bill.getBankName() != null ? bill.getBankName() : "")
+                    .append(" - STK: ").append(bill.getBankAccount() != null ? bill.getBankAccount() : "").append("\n");
+        }
+        sb.append("====================================================\n");
+        return sb.toString();
     }
 
     private void publishEvent(String routingKey, Long userId, String title, String content, Long referenceId) {

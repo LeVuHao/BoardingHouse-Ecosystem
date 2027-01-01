@@ -20,6 +20,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ quản lý vòng đời phiếu báo hỏng thiết bị (tạo mới, tiếp nhận, xử lý, xác nhận hoàn thành) và bắn thông báo RabbitMQ.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j

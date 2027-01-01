@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Controller quản lý đánh giá 5 sao của cư dân về phòng trọ và phản hồi của chủ trọ.
+ */
 @RestController
 @RequestMapping({"/api/v1/rental/forum/reviews", "/api/v1/rooms/reviews", "/api/v1/reviews"})
 @RequiredArgsConstructor

@@ -7,6 +7,9 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+/**
+ * Dịch vụ gửi mã OTP đặt lại mật khẩu qua SMTP Gmail (hỗ trợ fallback ghi log khi chưa cấu hình SMTP).
+ */
 @Service
 @Slf4j
 public class MailService {

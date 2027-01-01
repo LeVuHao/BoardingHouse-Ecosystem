@@ -8,6 +8,10 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
+/**
+ * Consumer lắng nghe sự kiện bất đồng bộ từ hàng đợi RabbitMQ (roomily.notifications.queue)
+ * và lưu trữ thông báo tương ứng vào cơ sở dữ liệu db_notification.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor

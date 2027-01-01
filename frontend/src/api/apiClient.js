@@ -62,7 +62,7 @@ export const rentalApi = {
   getMyJoinRequests: () => api.get("/rental/posts/my-join-requests"),
 };
 
-// [HUY] Contract API
+// Contract API
 export const contractApi = {
   getMyContracts: () => api.get("/contracts/my"),
   getLandlordContracts: () => api.get("/contracts/landlord"),

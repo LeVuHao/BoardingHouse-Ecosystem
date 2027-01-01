@@ -1,7 +1,7 @@
 package com.roomily.billing.soap;
 
 import com.roomily.billing.entity.PaymentTransaction;
-import com.roomily.billing.repository.PaymentTransactionRepository;
+import com.roomily.billing.service.BillingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ws.server.endpoint.annotation.Endpoint;
 import org.springframework.ws.server.endpoint.annotation.PayloadRoot;
@@ -10,15 +10,15 @@ import org.springframework.ws.server.endpoint.annotation.ResponsePayload;
 
 /**
  * Endpoint Web Service chuẩn SOAP (XML) phục vụ tra cứu trạng thái giao dịch thanh toán.
- * Nhận request GetTransactionStatusRequest theo namespace chuẩn và truy vấn bảng
- * payment_transactions theo mã tham chiếu giao dịch (vnpTxnRef).
+ * Nhận request GetTransactionStatusRequest theo namespace chuẩn và gọi BillingService
+ * để truy vấn giao dịch theo mã tham chiếu (vnpTxnRef).
  */
 @Endpoint
 @RequiredArgsConstructor
 public class TransactionSoapEndpoint {
 
     private static final String NAMESPACE_URI = "http://roomily.com/billing/soap";
-    private final PaymentTransactionRepository paymentTransactionRepository;
+    private final BillingService billingService;
 
     @PayloadRoot(namespace = NAMESPACE_URI, localPart = "GetTransactionStatusRequest")
     @ResponsePayload
@@ -26,7 +26,7 @@ public class TransactionSoapEndpoint {
             @RequestPayload SoapTypes.GetTransactionStatusRequest request) {
 
         SoapTypes.GetTransactionStatusResponse response = new SoapTypes.GetTransactionStatusResponse();
-        PaymentTransaction txn = paymentTransactionRepository.findByVnpTxnRef(request.getVnpTxnRef())
+        PaymentTransaction txn = billingService.findTransactionByVnpTxnRef(request.getVnpTxnRef())
                 .orElse(null);
 
         if (txn != null) {

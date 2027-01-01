@@ -1,6 +1,8 @@
 package com.roomily.property.service;
 
 import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ConflictException;
+import com.roomily.common.exception.ForbiddenException;
 import com.roomily.common.exception.ResourceNotFoundException;
 import com.roomily.property.dto.request.CreateReviewRequest;
 import com.roomily.property.dto.request.UpdateReviewRequest;
@@ -20,6 +22,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ quản lý đánh giá 5 sao của cư dân đã thuê phòng và phản hồi từ chủ trọ.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -108,11 +113,11 @@ public class ReviewService {
         // Kiểm tra điều kiện đã duyệt ở trọ
         ReviewEligibilityResponse eligibility = checkEligibility(req.getPostId(), userId);
         if (!eligibility.isEligible()) {
-            throw new BadRequestException(eligibility.getReason());
+            throw new ForbiddenException(eligibility.getReason());
         }
 
         if (eligibility.getExistingReview() != null) {
-            throw new BadRequestException("Bạn đã đánh giá phòng này rồi. Bạn có thể chỉnh sửa đánh giá của mình.");
+            throw new ConflictException("Bạn đã đánh giá phòng này rồi. Bạn có thể chỉnh sửa đánh giá của mình.");
         }
 
         // Tìm hợp đồng liên quan nếu có
@@ -155,7 +160,7 @@ public class ReviewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đánh giá"));
 
         if (!review.getReviewerId().equals(userId)) {
-            throw new BadRequestException("Bạn không có quyền chỉnh sửa đánh giá này!");
+            throw new ForbiddenException("Bạn không có quyền chỉnh sửa đánh giá này!");
         }
 
         int avgRating = (int) Math.round((req.getSecurityRating() + req.getCleanlinessRating() + req.getPriceRating() + req.getLandlordRating()) / 4.0);
@@ -183,7 +188,7 @@ public class ReviewService {
 
         boolean isAdmin = "ADMIN".equalsIgnoreCase(role);
         if (!review.getReviewerId().equals(userId) && !isAdmin) {
-            throw new BadRequestException("Bạn không có quyền xóa đánh giá này!");
+            throw new ForbiddenException("Bạn không có quyền xóa đánh giá này!");
         }
 
         reviewRepository.delete(review);
@@ -199,7 +204,7 @@ public class ReviewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đánh giá"));
 
         if (!review.getRevieweeId().equals(landlordId)) {
-            throw new BadRequestException("Chỉ chủ trọ của bài đăng này mới có quyền phản hồi đánh giá!");
+            throw new ForbiddenException("Chỉ chủ trọ của bài đăng này mới có quyền phản hồi đánh giá!");
         }
 
         if (replyMessage == null || replyMessage.trim().isEmpty()) {

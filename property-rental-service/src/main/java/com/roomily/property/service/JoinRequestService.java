@@ -1,6 +1,8 @@
 package com.roomily.property.service;
 
 import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ConflictException;
+import com.roomily.common.exception.ForbiddenException;
 import com.roomily.common.exception.ResourceNotFoundException;
 import com.roomily.property.config.RabbitMQConfig;
 import com.roomily.property.dto.request.JoinRequestCreateRequest;
@@ -32,6 +34,9 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ xử lý yêu cầu xin vào ở ghép (Roommate Join Request), bảo đảm an toàn đồng thời bằng Redisson Lock.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -106,7 +111,7 @@ public class JoinRequestService {
             // Thử lấy lock trong vòng 5 giây, giữ lock tối đa 10 giây
             isLocked = lock.tryLock(5, 10, TimeUnit.SECONDS);
             if (!isLocked) {
-                throw new BadRequestException("Hệ thống đang bận xử lý yêu cầu khác cho phòng này. Vui lòng thử lại sau.");
+                throw new ConflictException("Hệ thống đang bận xử lý yêu cầu khác cho phòng này. Vui lòng thử lại sau.");
             }
 
             // Xử lý nghiệp vụ an toàn sau khi đã có lock
@@ -133,7 +138,7 @@ public class JoinRequestService {
         boolean isLandlord = room.getProperty().getLandlordId().equals(landlordUserId);
         boolean isCreator = post.getCreatorId().equals(landlordUserId);
         if (!isLandlord && !isCreator) {
-            throw new BadRequestException("Bạn không có quyền duyệt yêu cầu cho phòng này");
+            throw new ForbiddenException("Bạn không có quyền duyệt yêu cầu cho phòng này");
         }
 
         // Kiểm tra sức chứa
@@ -229,7 +234,7 @@ public class JoinRequestService {
         boolean isLandlord = room.getProperty().getLandlordId().equals(landlordUserId);
         boolean isCreator = post.getCreatorId().equals(landlordUserId);
         if (!isLandlord && !isCreator) {
-            throw new BadRequestException("Bạn không có quyền từ chối yêu cầu cho phòng này");
+            throw new ForbiddenException("Bạn không có quyền từ chối yêu cầu cho phòng này");
         }
 
         joinRequest.setStatus("REJECTED");

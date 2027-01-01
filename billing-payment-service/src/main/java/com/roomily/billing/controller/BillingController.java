@@ -8,14 +8,21 @@ import com.roomily.billing.service.BillingService;
 import com.roomily.common.dto.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Controller quản lý hóa đơn hàng tháng, sinh mã VietQR, tiếp nhận SePay Webhook
+ * và xuất biên lai văn bản thuần (text/plain) trong Billing & Payment Service.
+ */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -30,7 +37,7 @@ public class BillingController {
             @Valid @RequestBody CreateBillRequest req) {
         BillResponse res = billingService.createBill(landlordId, req);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Tạo hóa đơn thành công", res));
+                .body(ApiResponse.created("Tạo hóa đơn thành công", res));
     }
 
     @GetMapping("/bills/my-bills")
@@ -57,7 +64,7 @@ public class BillingController {
     }
 
     /**
-     * Chủ trọ điều chỉnh số tiền các khoản phí của hóa đơn chưa thanh toán
+     * Chủ trọ điều chỉnh số tiền các khoản phí của hóa đơn chưa thanh toán.
      */
     @PutMapping("/bills/{billId}")
     public ResponseEntity<ApiResponse<BillResponse>> updateBillAmounts(
@@ -69,7 +76,7 @@ public class BillingController {
     }
 
     /**
-     * Người thuê gửi yêu cầu xác nhận đã chuyển khoản cho Chủ trọ
+     * Người thuê gửi yêu cầu xác nhận đã chuyển khoản cho Chủ trọ.
      */
     @PostMapping("/bills/{billId}/request-confirmation")
     public ResponseEntity<ApiResponse<BillResponse>> requestConfirmation(
@@ -80,6 +87,21 @@ public class BillingController {
         String proofImageUrl = body != null ? body.get("proofImageUrl") : null;
         BillResponse res = billingService.requestPaymentConfirmation(tenantId, billId, note, proofImageUrl);
         return ResponseEntity.ok(ApiResponse.success("Đã gửi yêu cầu xác nhận thanh toán tới chủ trọ!", res));
+    }
+
+    /**
+     * Xuất biên lai hóa đơn dưới dạng văn bản thuần (text/plain) phục vụ kiểm thử đa định dạng (JSON / XML / Text) và in nhanh.
+     */
+    @GetMapping(value = "/bills/{billId}/receipt-text", produces = "text/plain; charset=UTF-8")
+    public ResponseEntity<String> exportBillReceiptText(
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @PathVariable Long billId) {
+        String receipt = billingService.generateBillReceiptText(userId, userRole, billId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=bill-" + billId + ".txt")
+                .contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
+                .body(receipt);
     }
 
     // --- SEPAY / PERSONAL VIETQR PAYMENT ---

@@ -1,21 +1,21 @@
 package com.roomily.property.service;
 
 import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ForbiddenException;
 import com.roomily.common.exception.ResourceNotFoundException;
 import com.roomily.property.dto.request.CreatePropertyRequest;
 import com.roomily.property.dto.request.CreateRoomRequest;
 import com.roomily.property.dto.response.PropertyResponse;
 import com.roomily.property.dto.response.RoomResponse;
+import com.roomily.property.entity.ForumPost;
 import com.roomily.property.entity.Property;
 import com.roomily.property.entity.Room;
 import com.roomily.property.entity.RoomImage;
 import com.roomily.property.repository.ContractRepository;
+import com.roomily.property.repository.ForumPostRepository;
 import com.roomily.property.repository.PropertyRepository;
 import com.roomily.property.repository.RoomImageRepository;
 import com.roomily.property.repository.RoomRepository;
-import com.roomily.property.entity.ForumPost;
-import com.roomily.property.repository.ContractRepository;
-import com.roomily.property.repository.ForumPostRepository;
 import com.roomily.property.repository.TenantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -28,6 +28,9 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Dịch vụ nghiệp vụ quản lý khu trọ, phòng trọ, hình ảnh và tìm kiếm công khai cho Chủ trọ và Người thuê.
+ */
 @Service
 @RequiredArgsConstructor
 public class PropertyService {
@@ -75,14 +78,14 @@ public class PropertyService {
     }
 
     /**
-     * [HUY] Cập nhật thông tin khu trọ (partial update - chỉ cập nhật field nào có giá trị)
+     * Cập nhật thông tin khu trọ (partial update - chỉ cập nhật trường có giá trị)
      */
     @Transactional
     public PropertyResponse updateProperty(Long landlordId, Long propertyId, com.roomily.property.dto.request.UpdatePropertyRequest req) {
         Property p = propertyRepository.findById(propertyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khu trọ"));
         if (!p.getLandlordId().equals(landlordId)) {
-            throw new BadRequestException("Bạn không có quyền chỉnh sửa khu trọ này");
+            throw new ForbiddenException("Bạn không có quyền chỉnh sửa khu trọ này");
         }
         if (req.getTitle() != null && !req.getTitle().isBlank()) p.setTitle(req.getTitle());
         if (req.getDescription() != null) p.setDescription(req.getDescription());
@@ -102,7 +105,7 @@ public class PropertyService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khu trọ"));
 
         if (!property.getLandlordId().equals(landlordId)) {
-            throw new BadRequestException("Bạn không có quyền thêm phòng vào khu trọ này");
+            throw new ForbiddenException("Bạn không có quyền thêm phòng vào khu trọ này");
         }
 
         Room room = Room.builder()
@@ -135,14 +138,14 @@ public class PropertyService {
     }
 
     /**
-     * [HUY] Cập nhật thông tin phòng (partial update)
+     * Cập nhật thông tin phòng (partial update)
      */
     @Transactional
     public RoomResponse updateRoom(Long landlordId, Long roomId, com.roomily.property.dto.request.UpdateRoomRequest req) {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phòng trọ"));
         if (!room.getProperty().getLandlordId().equals(landlordId)) {
-            throw new BadRequestException("Bạn không có quyền chỉnh sửa phòng này");
+            throw new ForbiddenException("Bạn không có quyền chỉnh sửa phòng này");
         }
         if (req.getRoomNumber() != null && !req.getRoomNumber().isBlank()) room.setRoomNumber(req.getRoomNumber());
         if (req.getPrice() != null) room.setPrice(req.getPrice());
@@ -155,14 +158,14 @@ public class PropertyService {
     }
 
     /**
-     * [HUY] Thêm ảnh vào phòng trọ (append - không xóa ảnh cũ)
+     * Thêm ảnh vào phòng trọ (append - không xóa ảnh cũ)
      */
     @Transactional
     public List<String> addRoomImages(Long landlordId, Long roomId, List<String> imageUrls) {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phòng trọ"));
         if (!room.getProperty().getLandlordId().equals(landlordId)) {
-            throw new BadRequestException("Bạn không có quyền thêm ảnh cho phòng này");
+            throw new ForbiddenException("Bạn không có quyền thêm ảnh cho phòng này");
         }
         boolean noPrimary = room.getImages().isEmpty();
         for (String url : imageUrls) {
@@ -179,14 +182,14 @@ public class PropertyService {
     }
 
     /**
-     * [HUY] Tải ảnh phòng trọ trực tiếp (MultipartFile upload)
+     * Tải ảnh phòng trọ trực tiếp (MultipartFile upload)
      */
     @Transactional
     public List<String> uploadRoomImages(Long landlordId, Long roomId, List<MultipartFile> files) {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phòng trọ"));
         if (!room.getProperty().getLandlordId().equals(landlordId)) {
-            throw new BadRequestException("Bạn không có quyền tải ảnh cho phòng này");
+            throw new ForbiddenException("Bạn không có quyền tải ảnh cho phòng này");
         }
         List<String> storedUrls = fileStorageService.storeRoomImages(roomId, files);
         return addRoomImages(landlordId, roomId, storedUrls);

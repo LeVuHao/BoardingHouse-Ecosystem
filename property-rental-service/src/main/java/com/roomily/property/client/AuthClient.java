@@ -11,6 +11,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Feign Client giao tiếp nội bộ sang AUTH-SERVICE (truy vấn batch người dùng, ghi audit log và khóa tài khoản vi phạm).
+ */
 @FeignClient(name = "AUTH-SERVICE")
 public interface AuthClient {
 
