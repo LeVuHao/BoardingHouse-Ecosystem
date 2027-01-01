@@ -16,6 +16,9 @@ import com.roomily.auth.repository.UserRepository;
 import com.roomily.auth.repository.VerificationCodeRepository;
 import com.roomily.auth.security.JwtUtil;
 import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ConflictException;
+import com.roomily.common.exception.ForbiddenException;
+import com.roomily.common.exception.UnauthorizedException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -88,7 +91,7 @@ class AuthServiceTest {
 
         when(userRepository.existsByEmail("dup@roomily.test")).thenReturn(true);
 
-        assertThrows(BadRequestException.class, () -> authService.register(req));
+        assertThrows(ConflictException.class, () -> authService.register(req));
         verify(userRepository, never()).save(any());
     }
 
@@ -131,7 +134,7 @@ class AuthServiceTest {
         when(userRepository.findByEmail("locked@roomily.test")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("123456", "$2a$10$hash")).thenReturn(true);
 
-        assertThrows(BadRequestException.class, () -> authService.login(
+        assertThrows(ForbiddenException.class, () -> authService.login(
                 LoginRequest.builder().email("locked@roomily.test").password("123456").build()));
     }
 
@@ -226,8 +229,26 @@ class AuthServiceTest {
                 .desiredPassword("hacked123")
                 .build();
 
-        assertThrows(BadRequestException.class, () -> authService.createLandlordRequest(req));
+        assertThrows(ForbiddenException.class, () -> authService.createLandlordRequest(req));
         verify(landlordRegistrationRequestRepository, never()).save(any());
+    }
+
+    @Test
+    void login_wrongPassword_throwsUnauthorized() {
+        User user = User.builder()
+                .id(1L)
+                .email("user@roomily.test")
+                .password("$2a$10$hash")
+                .role("USER")
+                .status("ACTIVE")
+                .provider("LOCAL")
+                .build();
+
+        when(userRepository.findByEmail("user@roomily.test")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "$2a$10$hash")).thenReturn(false);
+
+        assertThrows(UnauthorizedException.class, () -> authService.login(
+                LoginRequest.builder().email("user@roomily.test").password("wrong").build()));
     }
 
     @Test

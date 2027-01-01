@@ -1,6 +1,6 @@
 package com.roomily.notification.service;
 
-import com.roomily.common.exception.BadRequestException;
+import com.roomily.common.exception.ForbiddenException;
 import com.roomily.notification.consumer.NotificationConsumer;
 import com.roomily.notification.entity.Notification;
 import com.roomily.notification.repository.NotificationRepository;
@@ -59,7 +59,7 @@ class NotificationServiceTest {
 
         when(notificationRepository.findById(10L)).thenReturn(Optional.of(notification));
 
-        assertThrows(BadRequestException.class, () -> notificationService.markAsRead(10L, 99L));
+        assertThrows(ForbiddenException.class, () -> notificationService.markAsRead(10L, 99L));
         verify(notificationRepository, never()).save(any());
     }
 

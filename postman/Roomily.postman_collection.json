@@ -84,6 +84,14 @@
           }
         },
         {
+          "name": "TC-TEXT-01 Export Bill Receipt Plain Text (text/plain)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_user}}" }],
+            "url": "{{base_gateway}}/api/v1/bills/1/receipt-text"
+          }
+        },
+        {
           "name": "TC-PAY-01 Partial Payment via SePay Webhook",
           "request": {
             "method": "POST",
