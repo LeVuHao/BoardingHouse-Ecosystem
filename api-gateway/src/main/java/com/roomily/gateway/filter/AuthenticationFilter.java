@@ -148,7 +148,10 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         response.setStatusCode(httpStatus);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         String safeErr = err == null ? "Unauthorized" : err.replace("\\", "\\\\").replace("\"", "\\\"");
-        String jsonResponse = String.format("{\"success\": false, \"message\": \"%s\", \"data\": null}", safeErr);
+        String code = httpStatus == HttpStatus.FORBIDDEN ? "ERR_FORBIDDEN" : "ERR_UNAUTHORIZED";
+        String jsonResponse = String.format(
+                "{\"status\": %d, \"code\": \"%s\", \"success\": false, \"message\": \"%s\", \"data\": null}",
+                httpStatus.value(), code, safeErr);
         DataBuffer buffer = response.bufferFactory().wrap(jsonResponse.getBytes(StandardCharsets.UTF_8));
         return response.writeWith(Mono.just(buffer));
     }
