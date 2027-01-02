@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Roomily Microservices - Full Smoke & Grading Pack",
-    "description": "Bộ Postman Collection kiểm thử REST API (Bảng 4.3), SOAP/WSDL (Bảng 4.4) và SePay Webhook (Bảng 4.6) đi qua API Gateway.",
+    "description": "Bộ Collection kiểm thử REST API JSON (Bảng 4.3), Biên lai text/plain, SePay Webhook (Bảng 4.6) và SOAP/WSDL XML (Bảng 4.4) đi qua API Gateway (:8080). Tương thích Thunder Client, Postman và Insomnia.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -9,14 +9,35 @@
     { "key": "jwt_admin", "value": "" },
     { "key": "jwt_user", "value": "" },
     { "key": "jwt_landlord", "value": "" },
+    { "key": "bill_id", "value": "1" },
     { "key": "sepay_api_key", "value": "" }
   ],
   "item": [
     {
-      "name": "1. Auth & Gateway Security (TC-REST-01..05)",
+      "name": "1. Auth & Gateway Security (TC-REST-01..05 & 09)",
       "item": [
         {
-          "name": "TC-REST-01 Login Admin",
+          "name": "Public Search Rooms (No Auth, 200 JSON)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_gateway}}/api/v1/rooms/search"
+          }
+        },
+        {
+          "name": "TC-REST-01 Login Admin (Auto-save jwt_admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const token = res?.data?.token || res?.data?.accessToken;",
+                  "if (token) { pm.environment.set('jwt_admin', token); }"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -28,14 +49,64 @@
           }
         },
         {
-          "name": "TC-REST-02 Missing Authorization Header (Expect 401)",
+          "name": "TC-REST-01B Login User (Auto-save jwt_user)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const token = res?.data?.token || res?.data?.accessToken;",
+                  "if (token) { pm.environment.set('jwt_user', token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_gateway}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo.user@roomily.test\",\n  \"password\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC-REST-01C Login Landlord (Auto-save jwt_landlord)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const token = res?.data?.token || res?.data?.accessToken;",
+                  "if (token) { pm.environment.set('jwt_landlord', token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_gateway}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo.chutro11@roomily.test\",\n  \"password\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC-REST-02 Missing Authorization Header (Expect 401 ERR_UNAUTHORIZED)",
           "request": {
             "method": "GET",
             "url": "{{base_gateway}}/api/v1/bills/my-bills"
           }
         },
         {
-          "name": "TC-REST-03 Admin Guard with USER Token (Expect 403)",
+          "name": "TC-REST-03 Admin Guard with USER Token (Expect 403 ERR_FORBIDDEN)",
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{jwt_user}}" }],
@@ -43,7 +114,7 @@
           }
         },
         {
-          "name": "TC-REST-04 Internal Endpoint Blocked at Gateway (Expect 403)",
+          "name": "TC-REST-04 Internal Endpoint Blocked at Gateway (Expect 403 ERR_FORBIDDEN)",
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{jwt_admin}}" }],
@@ -61,11 +132,35 @@
               "raw": "{\n  \"email\": \"demo.user@roomily.test\"\n}"
             }
           }
+        },
+        {
+          "name": "TC-REST-09A Wrong Password Login (Expect 401 ERR_UNAUTHORIZED)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_gateway}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo.user@roomily.test\",\n  \"password\": \"sai_mat_khau\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC-REST-09B Duplicate Email Register (Expect 409 ERR_CONFLICT)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_gateway}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo.chutro11@roomily.test\",\n  \"password\": \"123456\",\n  \"fullName\": \"Duplicate Email Test\",\n  \"phoneNumber\": \"0901234567\"\n}"
+            }
+          }
         }
       ]
     },
     {
-      "name": "2. Notifications & Billing (TC-REST-08 & TC-PAY-01..05)",
+      "name": "2. Billing, Notifications & text/plain (TC-REST-08, TC-TEXT-01, TC-PAY-01..02)",
       "item": [
         {
           "name": "Get My Notifications",
@@ -84,11 +179,76 @@
           }
         },
         {
+          "name": "Get My Bills (Auto-save bill_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const list = res?.data;",
+                  "if (Array.isArray(list) && list.length > 0 && list[0].id) {",
+                  "  pm.environment.set('bill_id', String(list[0].id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_user}}" }],
+            "url": "{{base_gateway}}/api/v1/bills/my-bills"
+          }
+        },
+        {
+          "name": "TC-REST-08 Create Bill (Expect 201 CREATED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?.id) { pm.environment.set('bill_id', String(res.data.id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwt_landlord}}" }
+            ],
+            "url": "{{base_gateway}}/api/v1/bills",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contractId\": 1,\n  \"roomId\": 1,\n  \"tenantId\": 2,\n  \"monthYear\": \"2027-01\",\n  \"roomAmount\": 3000000,\n  \"electricityAmount\": 250000,\n  \"waterAmount\": 100000,\n  \"garbageAmount\": 50000,\n  \"wifiAmount\": 100000,\n  \"otherAmount\": 0,\n  \"paymentMode\": \"SEPAY_AUTO\",\n  \"dueDate\": \"2027-01-10\",\n  \"note\": \"Hoa don thang 01/2027\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC-REST-08B Update Bill Amounts (PUT /bills/{bill_id})",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwt_landlord}}" }
+            ],
+            "url": "{{base_gateway}}/api/v1/bills/{{bill_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"electricityAmount\": 300000,\n  \"otherAmount\": 50000,\n  \"otherDescription\": \"Phi ve sinh bo sung\"\n}"
+            }
+          }
+        },
+        {
           "name": "TC-TEXT-01 Export Bill Receipt Plain Text (text/plain)",
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{jwt_user}}" }],
-            "url": "{{base_gateway}}/api/v1/bills/1/receipt-text"
+            "url": "{{base_gateway}}/api/v1/bills/{{bill_id}}/receipt-text"
           }
         },
         {
@@ -102,7 +262,7 @@
             "url": "{{base_gateway}}/api/v1/payments/sepay-webhook",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"id\": 9001,\n  \"gateway\": \"BIDV\",\n  \"transferType\": \"in\",\n  \"transferAmount\": 1000000,\n  \"content\": \"CK BILL1\"\n}"
+              "raw": "{\n  \"id\": 9001,\n  \"gateway\": \"BIDV\",\n  \"transferType\": \"in\",\n  \"transferAmount\": 1000000,\n  \"content\": \"CK BILL{{bill_id}}\"\n}"
             }
           }
         },
@@ -117,24 +277,24 @@
             "url": "{{base_gateway}}/api/v1/payments/sepay-webhook",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"id\": 9001,\n  \"gateway\": \"BIDV\",\n  \"transferType\": \"in\",\n  \"transferAmount\": 1000000,\n  \"content\": \"CK BILL1\"\n}"
+              "raw": "{\n  \"id\": 9001,\n  \"gateway\": \"BIDV\",\n  \"transferType\": \"in\",\n  \"transferAmount\": 1000000,\n  \"content\": \"CK BILL{{bill_id}}\"\n}"
             }
           }
         }
       ]
     },
     {
-      "name": "3. SOAP / WSDL (TC-SOAP-01..03)",
+      "name": "3. SOAP / WSDL XML (TC-SOAP-01..03)",
       "item": [
         {
-          "name": "TC-SOAP-01 Get WSDL Contract",
+          "name": "TC-SOAP-01 Get WSDL Contract (XML)",
           "request": {
             "method": "GET",
             "url": "{{base_gateway}}/ws/transactions.wsdl"
           }
         },
         {
-          "name": "TC-SOAP-02 GetTransactionStatusRequest",
+          "name": "TC-SOAP-02 GetTransactionStatusRequest (XML)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "text/xml;charset=UTF-8" }],
