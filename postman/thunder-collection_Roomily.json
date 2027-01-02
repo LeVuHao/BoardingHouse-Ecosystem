@@ -1,0 +1,286 @@
+{
+  "clientName": "Thunder Client",
+  "collectionName": "Roomily Microservices SOA",
+  "collectionId": "11111111-2222-3333-4444-555555555501",
+  "dateExported": "2027-01-02T09:15:00.000Z",
+  "version": "1.2",
+  "folders": [
+    {
+      "_id": "22222222-0001-0001-0001-000000000001",
+      "name": "1. Auth & Gateway Security",
+      "containerId": "",
+      "created": "2027-01-02T09:15:00.000Z",
+      "sortNum": 10000
+    },
+    {
+      "_id": "22222222-0001-0001-0001-000000000002",
+      "name": "2. Billing, Notifications & text/plain",
+      "containerId": "",
+      "created": "2027-01-02T09:15:00.000Z",
+      "sortNum": 20000
+    },
+    {
+      "_id": "22222222-0001-0001-0001-000000000003",
+      "name": "3. SOAP / WSDL XML",
+      "containerId": "",
+      "created": "2027-01-02T09:15:00.000Z",
+      "sortNum": 30000
+    }
+  ],
+  "requests": [
+    {
+      "_id": "33333333-0001-0001-0001-000000000001",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000001",
+      "name": "Public Search Rooms (No Auth - 200 JSON)",
+      "url": "http://localhost:8080/api/v1/rooms/search",
+      "method": "GET",
+      "sortNum": 10000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": []
+    },
+    {
+      "_id": "33333333-0001-0001-0001-000000000002",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000001",
+      "name": "TC-REST-01 Login Admin",
+      "url": "http://localhost:8080/api/v1/auth/login",
+      "method": "POST",
+      "sortNum": 20000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"email\": \"admin@phongtro.vn\",\n  \"password\": \"Admin@123\"\n}",
+        "form": []
+      },
+      "tests": [
+        { "type": "set-env-var", "custom": "json.data.token", "action": "setto", "value": "{{jwt_admin}}" }
+      ]
+    },
+    {
+      "_id": "33333333-0001-0001-0001-000000000003",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000001",
+      "name": "TC-REST-01B Login User",
+      "url": "http://localhost:8080/api/v1/auth/login",
+      "method": "POST",
+      "sortNum": 30000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"email\": \"demo.user@roomily.test\",\n  \"password\": \"123456\"\n}",
+        "form": []
+      },
+      "tests": [
+        { "type": "set-env-var", "custom": "json.data.token", "action": "setto", "value": "{{jwt_user}}" }
+      ]
+    },
+    {
+      "_id": "33333333-0001-0001-0001-000000000004",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000001",
+      "name": "TC-REST-02 Missing Token (Expect 401)",
+      "url": "http://localhost:8080/api/v1/bills/my-bills",
+      "method": "GET",
+      "sortNum": 40000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": []
+    },
+    {
+      "_id": "33333333-0001-0001-0001-000000000005",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000001",
+      "name": "TC-REST-03 User Call Admin Route (Expect 403)",
+      "url": "http://localhost:8080/api/v1/auth/admin/users",
+      "method": "GET",
+      "sortNum": 50000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Authorization", "value": "Bearer {{jwt_user}}" }],
+      "params": [],
+      "tests": []
+    },
+    {
+      "_id": "33333333-0001-0001-0001-000000000006",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000001",
+      "name": "TC-REST-04 Internal Blocked by Gateway (Expect 403)",
+      "url": "http://localhost:8080/api/v1/auth/internal/users/batch?ids=1",
+      "method": "GET",
+      "sortNum": 60000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Authorization", "value": "Bearer {{jwt_admin}}" }],
+      "params": [],
+      "tests": []
+    },
+    {
+      "_id": "33333333-0001-0001-0001-000000000007",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000001",
+      "name": "TC-REST-09A Wrong Password (Expect 401 ERR_UNAUTHORIZED)",
+      "url": "http://localhost:8080/api/v1/auth/login",
+      "method": "POST",
+      "sortNum": 70000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"email\": \"demo.user@roomily.test\",\n  \"password\": \"sai_mat_khau\"\n}",
+        "form": []
+      },
+      "tests": []
+    },
+    {
+      "_id": "33333333-0001-0001-0001-000000000008",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000001",
+      "name": "TC-REST-09B Duplicate Email (Expect 409 ERR_CONFLICT)",
+      "url": "http://localhost:8080/api/v1/auth/register",
+      "method": "POST",
+      "sortNum": 80000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"email\": \"demo.chutro11@roomily.test\",\n  \"password\": \"123456\",\n  \"fullName\": \"Duplicate Test\",\n  \"phoneNumber\": \"0901234567\"\n}",
+        "form": []
+      },
+      "tests": []
+    },
+    {
+      "_id": "33333333-0002-0001-0001-000000000001",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000002",
+      "name": "Get My Notifications",
+      "url": "http://localhost:8080/api/v1/notifications",
+      "method": "GET",
+      "sortNum": 10000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Authorization", "value": "Bearer {{jwt_user}}" }],
+      "params": [],
+      "tests": []
+    },
+    {
+      "_id": "33333333-0002-0001-0001-000000000002",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000002",
+      "name": "Get My Bills",
+      "url": "http://localhost:8080/api/v1/bills/my-bills",
+      "method": "GET",
+      "sortNum": 20000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Authorization", "value": "Bearer {{jwt_user}}" }],
+      "params": [],
+      "tests": [
+        { "type": "set-env-var", "custom": "json.data[0].id", "action": "setto", "value": "{{bill_id}}" }
+      ]
+    },
+    {
+      "_id": "33333333-0002-0001-0001-000000000003",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000002",
+      "name": "TC-TEXT-01 Export Bill Receipt (text/plain)",
+      "url": "http://localhost:8080/api/v1/bills/{{bill_id}}/receipt-text",
+      "method": "GET",
+      "sortNum": 30000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Authorization", "value": "Bearer {{jwt_user}}" }],
+      "params": [],
+      "tests": []
+    },
+    {
+      "_id": "33333333-0002-0001-0001-000000000004",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000002",
+      "name": "TC-PAY-01 SePay Webhook Partial Payment",
+      "url": "http://localhost:8080/api/v1/payments/sepay-webhook",
+      "method": "POST",
+      "sortNum": 40000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [
+        { "name": "Content-Type", "value": "application/json" },
+        { "name": "Authorization", "value": "Apikey {{sepay_api_key}}" }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"id\": 9001,\n  \"gateway\": \"BIDV\",\n  \"transferType\": \"in\",\n  \"transferAmount\": 1000000,\n  \"content\": \"CK BILL{{bill_id}}\"\n}",
+        "form": []
+      },
+      "tests": []
+    },
+    {
+      "_id": "33333333-0003-0001-0001-000000000001",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000003",
+      "name": "TC-SOAP-01 Get WSDL Contract (XML)",
+      "url": "http://localhost:8080/ws/transactions.wsdl",
+      "method": "GET",
+      "sortNum": 10000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": []
+    },
+    {
+      "_id": "33333333-0003-0001-0001-000000000002",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000003",
+      "name": "TC-SOAP-02 GetTransactionStatusRequest (XML)",
+      "url": "http://localhost:8080/ws",
+      "method": "POST",
+      "sortNum": 20000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Content-Type", "value": "text/xml;charset=UTF-8" }],
+      "params": [],
+      "body": {
+        "type": "xml",
+        "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:soap=\"http://roomily.com/billing/soap\">\n   <soapenv:Header/>\n   <soapenv:Body>\n      <soap:GetTransactionStatusRequest>\n         <soap:vnpTxnRef>SEPAY_9001</soap:vnpTxnRef>\n      </soap:GetTransactionStatusRequest>\n   </soapenv:Body>\n</soapenv:Envelope>",
+        "form": []
+      },
+      "tests": []
+    },
+    {
+      "_id": "33333333-0003-0001-0001-000000000003",
+      "colId": "11111111-2222-3333-4444-555555555501",
+      "containerId": "22222222-0001-0001-0001-000000000003",
+      "name": "TC-SOAP-03 GetTransactionStatusRequest (NOT_FOUND)",
+      "url": "http://localhost:8080/ws",
+      "method": "POST",
+      "sortNum": 30000,
+      "created": "2027-01-02T09:15:00.000Z",
+      "modified": "2027-01-02T09:15:00.000Z",
+      "headers": [{ "name": "Content-Type", "value": "text/xml;charset=UTF-8" }],
+      "params": [],
+      "body": {
+        "type": "xml",
+        "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:soap=\"http://roomily.com/billing/soap\">\n   <soapenv:Header/>\n   <soapenv:Body>\n      <soap:GetTransactionStatusRequest>\n         <soap:vnpTxnRef>SEPAY_KHONGTONTAI_999</soap:vnpTxnRef>\n      </soap:GetTransactionStatusRequest>\n   </soapenv:Body>\n</soapenv:Envelope>",
+        "form": []
+      },
+      "tests": []
+    }
+  ]
+}
