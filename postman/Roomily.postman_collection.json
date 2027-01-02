@@ -1,5 +1,6 @@
 {
   "info": {
+    "_postman_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
     "name": "Roomily Microservices - Full Smoke & Grading Pack",
     "description": "Bộ Collection kiểm thử REST API JSON (Bảng 4.3), Biên lai text/plain, SePay Webhook (Bảng 4.6) và SOAP/WSDL XML (Bảng 4.4) đi qua API Gateway (:8080). Tương thích Thunder Client, Postman và Insomnia.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"

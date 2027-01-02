@@ -1,9 +1,10 @@
 {
+  "client": "Thunder Client",
   "clientName": "Thunder Client",
   "collectionName": "Roomily Microservices SOA",
   "collectionId": "11111111-2222-3333-4444-555555555501",
   "dateExported": "2027-01-02T09:15:00.000Z",
-  "version": "1.2",
+  "version": "1.1",
   "folders": [
     {
       "_id": "22222222-0001-0001-0001-000000000001",

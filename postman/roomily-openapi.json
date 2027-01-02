@@ -1,0 +1,202 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Roomily Microservices SOA API",
+    "version": "1.0.0",
+    "description": "API Gateway endpoints for Auth, Property & Rental, Billing & Payment (JSON + text/plain + SOAP/WSDL XML), and Notifications."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Local API Gateway"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/rooms/search": {
+      "get": {
+        "tags": ["1. Property & Public"],
+        "summary": "Public Search Rooms (200 JSON)",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": ["2. Auth & Security"],
+        "summary": "TC-REST-01 Login (200 SUCCESS / 401 ERR_UNAUTHORIZED)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string", "example": "admin@phongtro.vn" },
+                  "password": { "type": "string", "example": "Admin@123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK" }, "401": { "description": "Unauthorized" } }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": ["2. Auth & Security"],
+        "summary": "TC-REST-09B Register (201 CREATED / 409 ERR_CONFLICT)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string", "example": "demo.chutro11@roomily.test" },
+                  "password": { "type": "string", "example": "123456" },
+                  "fullName": { "type": "string", "example": "Test User" },
+                  "phoneNumber": { "type": "string", "example": "0901234567" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Created" }, "409": { "description": "Conflict" } }
+      }
+    },
+    "/api/v1/auth/admin/users": {
+      "get": {
+        "tags": ["2. Auth & Security"],
+        "summary": "TC-REST-03 Admin Users (200 ADMIN / 403 USER)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "OK" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/auth/internal/users/batch": {
+      "get": {
+        "tags": ["2. Auth & Security"],
+        "summary": "TC-REST-04 Internal Endpoint Blocked at Gateway (Expect 403)",
+        "parameters": [
+          { "name": "ids", "in": "query", "required": true, "schema": { "type": "string", "default": "1" } }
+        ],
+        "responses": { "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/bills/my-bills": {
+      "get": {
+        "tags": ["3. Billing & text/plain"],
+        "summary": "TC-REST-02 Get My Bills (401 without token / 200 with JWT)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "OK" }, "401": { "description": "Unauthorized" } }
+      }
+    },
+    "/api/v1/bills": {
+      "post": {
+        "tags": ["3. Billing & text/plain"],
+        "summary": "TC-REST-08 Create Bill (201 CREATED)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contractId": { "type": "integer", "example": 1 },
+                  "roomId": { "type": "integer", "example": 1 },
+                  "tenantId": { "type": "integer", "example": 2 },
+                  "monthYear": { "type": "string", "example": "2027-01" },
+                  "roomAmount": { "type": "number", "example": 3000000 },
+                  "electricityAmount": { "type": "number", "example": 250000 },
+                  "waterAmount": { "type": "number", "example": 100000 },
+                  "garbageAmount": { "type": "number", "example": 50000 },
+                  "wifiAmount": { "type": "number", "example": 100000 },
+                  "otherAmount": { "type": "number", "example": 0 },
+                  "paymentMode": { "type": "string", "example": "SEPAY_AUTO" },
+                  "dueDate": { "type": "string", "example": "2027-01-10" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Created" } }
+      }
+    },
+    "/api/v1/bills/{billId}/receipt-text": {
+      "get": {
+        "tags": ["3. Billing & text/plain"],
+        "summary": "TC-TEXT-01 Export Bill Receipt Plain Text (text/plain)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "billId", "in": "path", "required": true, "schema": { "type": "integer", "default": 1 } }
+        ],
+        "responses": { "200": { "description": "Plain text receipt" } }
+      }
+    },
+    "/api/v1/payments/sepay-webhook": {
+      "post": {
+        "tags": ["3. Billing & text/plain"],
+        "summary": "TC-PAY-01 SePay Webhook Partial / Idempotency",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "integer", "example": 9001 },
+                  "gateway": { "type": "string", "example": "BIDV" },
+                  "transferType": { "type": "string", "example": "in" },
+                  "transferAmount": { "type": "number", "example": 1000000 },
+                  "content": { "type": "string", "example": "CK BILL1" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": ["4. Notifications"],
+        "summary": "Get My Notifications",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/ws/transactions.wsdl": {
+      "get": {
+        "tags": ["5. SOAP / WSDL XML"],
+        "summary": "TC-SOAP-01 Get WSDL Contract (XML)",
+        "responses": { "200": { "description": "WSDL XML" } }
+      }
+    },
+    "/ws": {
+      "post": {
+        "tags": ["5. SOAP / WSDL XML"],
+        "summary": "TC-SOAP-02 GetTransactionStatusRequest (XML)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/xml": {
+              "schema": {
+                "type": "string",
+                "example": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:soap=\"http://roomily.com/billing/soap\"><soapenv:Header/><soapenv:Body><soap:GetTransactionStatusRequest><soap:vnpTxnRef>SEPAY_9001</soap:vnpTxnRef></soap:GetTransactionStatusRequest></soapenv:Body></soapenv:Envelope>"
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "SOAP XML Response" } }
+      }
+    }
+  }
+}
